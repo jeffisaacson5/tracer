@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Attention</title>
+<style>
+:root{--bg:#F6F3EE;--surface:#FFFFFF;--raise:#FBF9F6;--ink:#1F2A44;--muted:#6B7180;--line:#E3DED6;--accent:#C2407E;--soft:#FBEAF0;--calc:#2F6FB0;--calcsoft:#E6EFF8;--good:#2E8B57;--warn:#B7791F;--warnsoft:#FBF1DF;--bad:#C0392B}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#1F1E1D;--surface:#262624;--raise:#2E2D2B;--ink:#ECEAE4;--muted:#A3A09A;--line:#3B3A37;--accent:#E07BAA;--soft:#3A2630;--calc:#7FB0E6;--calcsoft:#22303F;--good:#5CC08A;--warn:#E0A84E;--warnsoft:#3A3020;--bad:#E57368}}
+:root[data-theme="dark"]{--bg:#1F1E1D;--surface:#262624;--raise:#2E2D2B;--ink:#ECEAE4;--muted:#A3A09A;--line:#3B3A37;--accent:#E07BAA;--soft:#3A2630;--calc:#7FB0E6;--calcsoft:#22303F;--good:#5CC08A;--warn:#E0A84E;--warnsoft:#3A3020;--bad:#E57368}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:400 13px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+button,input{font:inherit;font-size:12px;color:var(--ink);background:var(--raise);border:1px solid var(--line);border-radius:8px;padding:5px 10px}
+button{cursor:pointer}button:hover{border-color:var(--accent)}
+button.pri{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+h2{font-size:17px;margin:0 0 2px;font-weight:650}
+h3{font-size:12px;margin:0 0 8px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.wrap{padding:14px;display:flex;flex-direction:column;gap:12px;max-width:1400px;margin:0 auto}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.sub{color:var(--muted);margin:0}
+.top{display:grid;grid-template-columns:1.2fr 1fr;gap:12px}
+@media (max-width:900px){.top{grid-template-columns:1fr}}
+.w{display:grid;grid-template-columns:110px 1fr 40px;gap:8px;align-items:center;margin:4px 0;font-size:12px}
+.w span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+input[type=range]{accent-color:var(--accent);width:100%;padding:0;border:0;background:none}
+pre{font:11.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--raise);border:1px solid var(--line);border-radius:8px;padding:10px;overflow-x:auto;margin:6px 0 0;white-space:pre-wrap}
+.banner{display:none;align-items:center;gap:8px;flex-wrap:wrap;background:var(--warnsoft);border:1px solid var(--warn);border-radius:10px;padding:8px 10px;font-size:12px}
+.banner.on{display:flex}
+.banner b{color:var(--warn)}
+.grid{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;position:relative;grid-column:span 2;transition:box-shadow .2s}
+.tile.s1{grid-column:span 4;grid-row:span 2;border-color:var(--ink)}
+.tile.s2{grid-column:span 2}
+.tile.s3{grid-column:span 2;padding:10px 12px}
+@media (max-width:900px){.grid{grid-template-columns:1fr 1fr}.tile,.tile.s1,.tile.s2,.tile.s3{grid-column:span 2;grid-row:auto}}
+.tile .rk{font-size:11px;color:var(--muted);display:flex;justify-content:space-between;gap:8px}
+.tile .nm{font-weight:650;font-size:14px;margin:2px 0 4px}
+.tile.s1 .nm{font-size:20px}
+.tile .sc{font-size:22px;font-weight:650;font-variant-numeric:tabular-nums}
+.tile.s1 .sc{font-size:34px}
+.f{display:grid;grid-template-columns:92px 1fr 36px;gap:6px;align-items:center;font-size:11px;color:var(--muted);margin:3px 0}
+.f i{height:6px;border-radius:3px;background:var(--line);position:relative;overflow:hidden;display:block}
+.f i::after{content:"";position:absolute;inset:0 auto 0 0;width:var(--v);background:var(--calc);border-radius:3px}
+.f span:last-child{text-align:right;color:var(--ink);font-variant-numeric:tabular-nums}
+.tag{font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.tag.calc{color:var(--calc);border-color:var(--calc);background:var(--calcsoft)}
+.tag.pin{color:var(--accent);border-color:var(--accent);background:var(--soft)}
+.why{font-size:12px;margin:8px 0 0}
+.mini{width:100%;display:block;margin-top:8px;overflow:visible}
+.mini text{font-size:10.5px;fill:var(--muted)}
+.acts{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.acts button{font-size:11px;padding:3px 8px}
+.pinbox{display:flex;gap:6px;margin-top:8px}
+.pinbox input{flex:1}
+.log{list-style:none;margin:0;padding:0;font-size:12px;max-height:260px;overflow:auto}
+.log li{border-top:1px solid var(--line);padding:6px 0;display:grid;grid-template-columns:120px 1fr;gap:10px}
+.log li span{color:var(--muted);font-variant-numeric:tabular-nums}
+.note{font-size:11px;color:var(--muted);margin:8px 0 0}
+@media (max-width:700px){button{min-height:34px}}
+</style>
+</head>
+<body>
+<script>document.documentElement.setAttribute("data-theme","light")</script>
+<div class="wrap">
+  <div class="card">
+    <h2>Attention, decided by the model</h2>
+    <p class="sub">A Pigment formula scores where attention should go. The frame arranges itself from that score, biggest first. Because the order comes from the model, "why did I see this first?" has an answer, and every change to the rule is approved and kept in the audit trail. Uses the beliefs from the Beliefs tab. Sample data.</p>
+  </div>
+  <div class="top">
+    <div class="card">
+      <h3>The rule</h3>
+      <pre id="formula"></pre>
+      <div style="margin-top:10px">
+        <div class="w"><span>Money at stake</span><input type="range" min="0" max="2" step="0.25" data-w="i" aria-label="Weight for money at stake"><span data-wv="i"></span></div>
+        <div class="w"><span>Uncertainty</span><input type="range" min="0" max="2" step="0.25" data-w="u" aria-label="Weight for uncertainty"><span data-wv="u"></span></div>
+        <div class="w"><span>Disagreement</span><input type="range" min="0" max="2" step="0.25" data-w="d" aria-label="Weight for disagreement"><span data-wv="d"></span></div>
+      </div>
+      <p class="note">A weight of 0 ignores that factor; 2 makes it count twice as much. Changing a weight is a change to the formula, so it stays a draft until someone approves it.</p>
+    </div>
+    <div class="card">
+      <h3>Audit trail</h3>
+      <ul class="log" id="log"></ul>
+      <div class="acts"><button data-act="reset">Start the trail again</button></div>
+    </div>
+  </div>
+  <div class="banner" id="draft"><b>Draft rule.</b><span id="draftTxt"></span><span style="flex:1"></span><input id="draftWhy" placeholder="Why change the rule?" maxlength="160" style="min-width:220px"><button class="pri" data-act="approve">Approve as you</button><button data-act="discard">Discard</button></div>
+  <div class="grid" id="grid"></div>
+  <p class="note" id="foot"></p>
+</div>
+<script src="../engagement/tracer.config.js"></script>
+<script src="../shared/tracer-config.js"></script>
+<script>TracerConfig.script('beliefs')</script>
+<script>
+(function () {
+  var D = window.BELIEFS, $ = function (id) { return document.getElementById(id); };
+  var LIVE = D.store('attention-rule') || { v: 1, i: 1, u: 1, d: 1 }, DRAFT = null, PIN = D.store('attention-pin'), LOG = D.store('attention-log') || [], pinning = null;
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function money(v) { return '$' + (v >= 10 ? v.toFixed(0) : v.toFixed(1)) + 'M'; }
+  function now() { var d = new Date(); return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) + ' ' + d.toTimeString().slice(0, 5); }
+  function log(what) { LOG.unshift({ t: now(), x: what }); LOG = LOG.slice(0, 40); D.store('attention-log', LOG); }
+  function rule() { return DRAFT || LIVE; }
+  function scored(r) {
+    var rows = D.ASSUMPTIONS.map(function (a) { return { a: a, m: D.measures(a) }; });
+    var mi = Math.max.apply(null, rows.map(function (x) { return x.m.atStake; })), mu = Math.max.apply(null, rows.map(function (x) { return x.m.uncertainty; }));
+    rows.forEach(function (x) {
+      x.fi = x.m.atStake / mi; x.fu = x.m.uncertainty / mu; x.fd = x.m.disagreement;
+      x.score = Math.pow(0.05 + 0.95 * x.fi, r.i) * Math.pow(0.05 + 0.95 * x.fu, r.u) * Math.pow(0.05 + 0.95 * x.fd, r.d);
+    });
+    rows.sort(function (p, q) { return q.score - p.score; });
+    rows.forEach(function (x, k) { x.modelRank = k + 1; });
+    if (PIN) { var k = rows.findIndex(function (x) { return x.a.id === PIN.id; }); if (k > 0) rows.unshift(rows.splice(k, 1)[0]); }
+    return rows;
+  }
+  function biggest(x) { var f = [['money at stake', x.fi, 'i'], ['uncertainty', x.fu, 'u'], ['disagreement', x.fd, 'd']].filter(function (q) { return rule()[q[2]] > 0; }).sort(function (p, q) { return q[1] - p[1]; }); return f.length ? f[0][0] : 'nothing (every weight is 0)'; }
+  function apart(a) { var bs = D.all(a).filter(function (b) { return !D.person(b.who).computed; }).sort(function (p, q) { return p.mid - q.mid; }); var l = bs[0], h = bs[bs.length - 1]; if (l.mid === h.mid) return 'nobody: every best guess is ' + D.fmt(a, l.mid); return D.person(l.who).name + ' (' + D.fmt(a, l.mid) + ') and ' + D.person(h.who).name + ' (' + D.fmt(a, h.mid) + ')'; }
+  function mini(a, big) {
+    var bs = D.all(a), W = big ? 620 : 300, H = big ? 70 : 30, lo = Math.min(a.plan, Math.min.apply(null, bs.map(function (b) { return b.lo; }))), hi = Math.max(a.plan, Math.max.apply(null, bs.map(function (b) { return b.hi; })));
+    var pad = (hi - lo) * 0.06 || 1; lo -= pad; hi += pad; var x = function (v) { return (v - lo) / (hi - lo) * W; };
+    var s = '<svg class="mini" viewBox="0 0 ' + W + ' ' + (H + 12) + '" aria-hidden="true">', step = H / bs.length;
+    bs.forEach(function (b, i) { var c = D.person(b.who).computed, y = i * step + step / 2; s += '<line x1="' + x(b.lo) + '" x2="' + x(b.hi) + '" y1="' + y + '" y2="' + y + '" stroke="' + (c ? 'var(--calc)' : b.who === 'you' ? 'var(--accent)' : 'var(--ink)') + '" stroke-width="2" stroke-linecap="round"' + (c ? ' stroke-dasharray="4 3"' : '') + '/><circle cx="' + x(b.mid) + '" cy="' + y + '" r="3.5" fill="' + (c ? 'var(--calc)' : b.who === 'you' ? 'var(--accent)' : 'var(--ink)') + '"/>'; });
+    s += '<line x1="' + x(a.plan) + '" x2="' + x(a.plan) + '" y1="0" y2="' + H + '" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="3 3"/><text x="' + x(a.plan) + '" y="' + (H + 11) + '" text-anchor="middle" style="fill:var(--accent)">plan ' + esc(D.fmt(a, a.plan)) + '</text>';
+    return s + '</svg>';
+  }
+  function tile(x, k) {
+    var a = x.a, m = x.m, size = k === 0 ? 's1' : k < 3 ? 's2' : 's3', pinned = PIN && PIN.id === a.id;
+    var h = '<div class="tile ' + size + '" data-id="' + a.id + '"><div class="rk"><span>#' + (k + 1) + ' · ' + esc(a.region) + ' · ' + esc(a.type) + '</span>' + (pinned ? '<span class="tag pin">Put first by you</span>' : '<span class="tag calc">Model order</span>') + '</div>';
+    h += '<div class="nm">' + esc(a.name) + '</div><div class="sc" title="Attention score">' + x.score.toFixed(2) + '</div>';
+    h += '<div class="f"><span>Money at stake</span><i style="--v:' + Math.round(x.fi * 100) + '%"></i><span>' + money(m.atStake) + '</span></div>';
+    h += '<div class="f"><span>Uncertainty</span><i style="--v:' + Math.round(x.fu * 100) + '%"></i><span>' + Math.round(x.fu * 100) + '</span></div>';
+    h += '<div class="f"><span>Disagreement</span><i style="--v:' + Math.round(x.fd * 100) + '%"></i><span>' + Math.round(x.fd * 100) + '</span></div>';
+    if (k < 3) h += mini(a, k === 0);
+    if (k === 0) h += '<p class="why"><b>Why this is first:</b> ' + (pinned ? 'you put it first' + (PIN.why ? ' ("' + esc(PIN.why) + '")' : '') + '. The model ranks it #' + x.modelRank + '.' : 'it has the highest score, driven most by ' + biggest(x) + '.') + ' Furthest apart: ' + esc(apart(a)) + '. Plan owner: ' + esc(D.person(a.owner).name) + '.</p>';
+    h += '<div class="acts">' + (pinned ? '<button data-unpin="1">Back to model order</button>' : '<button data-pin="' + a.id + '">Put this first</button>') + '</div>';
+    if (pinning === a.id) h += '<div class="pinbox"><input id="pinWhy" placeholder="What do you know that the model does not?" maxlength="160"><button class="pri" data-pinok="' + a.id + '">Put first</button><button data-pincancel="1">Cancel</button></div>';
+    return h + '</div>';
+  }
+  function render(animate) {
+    var r = rule(), rows = scored(r), grid = $('grid'), before = {};
+    if (animate) grid.querySelectorAll('.tile').forEach(function (t) { before[t.getAttribute('data-id')] = t.getBoundingClientRect(); });
+    grid.innerHTML = rows.map(tile).join('');
+    if (animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) grid.querySelectorAll('.tile').forEach(function (t) { var b = before[t.getAttribute('data-id')]; if (!b) return; var n = t.getBoundingClientRect(); t.animate([{ transform: 'translate(' + (b.left - n.left) + 'px,' + (b.top - n.top) + 'px)' }, { transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.2,.7,.2,1)' }); });
+    $('formula').textContent = "'Attention Score' =\n  POWER('Money at Stake Index', " + r.i + ")\n* POWER('Uncertainty Index', " + r.u + ")\n* POWER('Disagreement', " + r.d + ")\n\n// rule v" + LIVE.v + (DRAFT ? ' (draft of v' + (LIVE.v + 1) + ')' : '') + ", by Assumption. Each index runs from 0.05 to 1.";
+    ['i', 'u', 'd'].forEach(function (k) { document.querySelector('[data-w="' + k + '"]').value = r[k]; document.querySelector('[data-wv="' + k + '"]').textContent = '× ' + r[k]; });
+    $('draft').classList.toggle('on', !!DRAFT);
+    if (DRAFT) { var live = scored(LIVE); $('draftTxt').textContent = 'You are previewing a changed rule. ' + (live[0].a.id !== rows[0].a.id ? 'It would put ' + rows[0].a.name + ' first instead of ' + live[0].a.name + '.' : 'The top item stays the same.'); }
+    if (!LOG.length) { log('Layout computed from rule v' + LIVE.v + ' (weights ' + LIVE.i + ', ' + LIVE.u + ', ' + LIVE.d + '). First: ' + rows[0].a.name + ', score ' + rows[0].score.toFixed(2) + '.'); }
+    $('log').innerHTML = LOG.map(function (e) { return '<li><span>' + esc(e.t) + '</span><div>' + esc(e.x) + '</div></li>'; }).join('');
+    $('foot').textContent = 'Shown in the order of the ' + (DRAFT ? 'draft' : 'approved') + ' rule' + (PIN ? ', with one override by you' : '') + '. In the frame, the score would be a Pigment metric, the layout would follow it, and each approval or override would be a recorded write.';
+  }
+  document.addEventListener('input', function (e) { var k = e.target.getAttribute && e.target.getAttribute('data-w'); if (!k) return; DRAFT = DRAFT || { v: LIVE.v, i: LIVE.i, u: LIVE.u, d: LIVE.d }; DRAFT[k] = +e.target.value; if (DRAFT.i === LIVE.i && DRAFT.u === LIVE.u && DRAFT.d === LIVE.d) DRAFT = null; render(true); var n = document.querySelector('[data-w="' + k + '"]'); n && n.focus(); });
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest('button'); if (!t) return; var act = t.getAttribute('data-act');
+    if (act === 'approve') { var why = $('draftWhy').value.trim(); var old = LIVE; LIVE = { v: old.v + 1, i: DRAFT.i, u: DRAFT.u, d: DRAFT.d }; DRAFT = null; D.store('attention-rule', LIVE); var top = scored(LIVE)[0]; log('You approved rule v' + LIVE.v + ' (weights ' + old.i + ', ' + old.u + ', ' + old.d + ' became ' + LIVE.i + ', ' + LIVE.u + ', ' + LIVE.d + ')' + (why ? '. Reason: "' + why + '"' : ', with no reason given') + '. First is now ' + top.a.name + '.'); render(true); return; }
+    if (act === 'discard') { DRAFT = null; render(true); return; }
+    if (act === 'reset') { LOG = []; LIVE = { v: 1, i: 1, u: 1, d: 1 }; PIN = null; DRAFT = null; D.store('attention-rule', LIVE); D.store('attention-pin', null); D.store('attention-log', []); render(true); return; }
+    if (t.hasAttribute('data-pin')) { pinning = t.getAttribute('data-pin'); render(); var i = $('pinWhy'); i && i.focus(); return; }
+    if (t.hasAttribute('data-pincancel')) { pinning = null; render(); return; }
+    if (t.hasAttribute('data-pinok')) { var id = t.getAttribute('data-pinok'), w = ($('pinWhy').value || '').trim(), a = D.ASSUMPTIONS.filter(function (q) { return q.id === id; })[0], rk = scored(LIVE).filter(function (x) { return x.a.id === id; })[0].modelRank; PIN = { id: id, why: w }; pinning = null; D.store('attention-pin', PIN); log('Override: you put ' + a.name + ' first (model rank #' + rk + '). ' + (w ? 'What you know: "' + w + '"' : 'No reason given.')); render(true); return; }
+    if (t.hasAttribute('data-unpin')) { var p = D.ASSUMPTIONS.filter(function (q) { return q.id === PIN.id; })[0]; PIN = null; D.store('attention-pin', null); log('Override removed: ' + p.name + ' is back in model order.'); render(true); return; }
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.id === 'pinWhy') { var b = document.querySelector('[data-pinok]'); b && b.click(); } });
+  window.addEventListener('storage', function (e) { if (e.key === 'frame-studio:beliefs-mine') render(true); });
+  render();
+})();
+</script>
+</body>
+</html>

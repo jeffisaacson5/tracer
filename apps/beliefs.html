@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beliefs</title>
+<style>
+:root{--bg:#F6F3EE;--surface:#FFFFFF;--raise:#FBF9F6;--ink:#1F2A44;--muted:#6B7180;--faint:#A7ABB4;--line:#E3DED6;--accent:#C2407E;--soft:#FBEAF0;--calc:#2F6FB0;--calcsoft:#E6EFF8;--good:#2E8B57;--bad:#C0392B;--shared:rgba(46,139,87,.13)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#1F1E1D;--surface:#262624;--raise:#2E2D2B;--ink:#ECEAE4;--muted:#A3A09A;--faint:#6E6C68;--line:#3B3A37;--accent:#E07BAA;--soft:#3A2630;--calc:#7FB0E6;--calcsoft:#22303F;--good:#5CC08A;--bad:#E57368;--shared:rgba(92,192,138,.16)}}
+:root[data-theme="dark"]{--bg:#1F1E1D;--surface:#262624;--raise:#2E2D2B;--ink:#ECEAE4;--muted:#A3A09A;--faint:#6E6C68;--line:#3B3A37;--accent:#E07BAA;--soft:#3A2630;--calc:#7FB0E6;--calcsoft:#22303F;--good:#5CC08A;--bad:#E57368;--shared:rgba(92,192,138,.16)}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:400 13px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+button,select,input{font:inherit;font-size:12px;color:var(--ink);background:var(--raise);border:1px solid var(--line);border-radius:8px;padding:5px 10px}
+button{cursor:pointer}button:hover{border-color:var(--accent)}
+button.on{border-color:var(--accent);background:var(--soft);color:var(--accent);font-weight:600}
+button.pri{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+h2{font-size:17px;margin:0 0 2px;font-weight:650}
+h3{font-size:12px;margin:0 0 8px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.wrap{padding:14px;display:flex;flex-direction:column;gap:12px;max-width:1400px;margin:0 auto}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.sub{color:var(--muted);margin:0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-top:10px}
+.tile{background:var(--raise);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.tile span{display:block;font-size:11px;color:var(--muted)}.tile b{font-size:20px;display:block}.tile small{font-size:11px;color:var(--muted)}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.lab{font-size:11px;color:var(--muted);margin-right:2px}
+.as{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--raise)}
+.as+.as{margin-top:10px}
+.as .hd{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
+.as .nm{font-weight:650;font-size:14px}
+.as .meta{font-size:11px;color:var(--muted)}
+.meter{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--muted)}
+.meter i{display:inline-block;width:70px;height:6px;border-radius:3px;background:var(--line);position:relative;overflow:hidden}
+.meter i::after{content:"";position:absolute;inset:0 auto 0 0;width:var(--v);background:var(--ink);border-radius:3px}
+svg.strip{width:100%;display:block;margin-top:6px;overflow:visible}
+svg.strip text{font-size:11px;fill:var(--muted)}
+svg.strip .who{fill:var(--ink)}
+svg.strip .rng{stroke:var(--ink);stroke-width:2;stroke-linecap:round}
+svg.strip .mid{fill:var(--ink);stroke:var(--raise);stroke-width:2}
+svg.strip .calc .rng{stroke:var(--calc);stroke-dasharray:4 3}
+svg.strip .calc .mid{fill:var(--calc)}
+svg.strip .calc .who{fill:var(--calc)}
+svg.strip .mine .rng{stroke:var(--accent)}svg.strip .mine .mid{fill:var(--accent)}svg.strip .mine .who{fill:var(--accent)}
+svg.strip .plan{stroke:var(--accent);stroke-width:1.5;stroke-dasharray:3 3}
+svg.strip .shared{fill:var(--shared)}
+svg.strip .hit{fill:transparent;cursor:default}
+svg.strip g.b:hover .rng{stroke-width:3}
+.why{margin:8px 0 0;padding:0;list-style:none;font-size:12px}
+.why li{border-top:1px solid var(--line);padding:6px 0;display:grid;grid-template-columns:150px 1fr auto;gap:10px}
+.why li b{font-weight:600}.why li span{color:var(--muted)}
+.why li.calc b{color:var(--calc)}
+.tag{font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.tag.calc{color:var(--calc);border-color:var(--calc);background:var(--calcsoft)}
+details>summary{cursor:pointer;font-size:12px;color:var(--muted);margin-top:6px}
+.add{display:grid;grid-template-columns:repeat(4,minmax(70px,110px)) 1fr auto;gap:6px;align-items:end;margin-top:8px}
+.add label{font-size:11px;color:var(--muted);display:flex;flex-direction:column;gap:2px}
+.add input{width:100%}
+.err{color:var(--bad);font-size:11px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:820px){.cols{grid-template-columns:1fr}.add{grid-template-columns:1fr 1fr}.why li{grid-template-columns:1fr}}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th,td{padding:6px;border-bottom:1px solid var(--line);text-align:right}
+th{font-size:11px;color:var(--muted);font-weight:600}
+td.l,th.l{text-align:left}
+.pos{color:var(--good)}.neg{color:var(--bad)}
+.note{font-size:11px;color:var(--muted);margin:8px 0 0}
+code{font:12px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--raise);border:1px solid var(--line);border-radius:6px;padding:1px 5px}
+pre{font:11.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--raise);border:1px solid var(--line);border-radius:8px;padding:10px;overflow-x:auto;margin:6px 0 0;white-space:pre-wrap}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:11px;color:var(--muted);margin-top:6px}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.legend i{display:inline-block;width:18px;height:0;border-top:2px solid var(--ink)}
+.legend i.c{border-top:2px dashed var(--calc)}.legend i.p{border-top:1.5px dashed var(--accent)}.legend i.s{height:8px;border:0;background:var(--shared)}
+#tip{position:fixed;pointer-events:none;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:11.5px;box-shadow:0 4px 14px rgba(0,0,0,.12);max-width:280px;display:none;z-index:9}
+</style>
+</head>
+<body>
+<script>document.documentElement.setAttribute("data-theme","light")</script>
+<div class="wrap">
+  <div class="card">
+    <h2>Beliefs behind the plan</h2>
+    <p class="sub">The plan stores one number per assumption. Behind it were several opinions. Here each person's view is kept with a range, a confidence and a reason, then scored against what actually happened. Sample data.</p>
+    <div class="tiles" id="tiles"></div>
+  </div>
+  <div class="card">
+    <div class="row" style="justify-content:space-between;margin-bottom:8px">
+      <h3 style="margin:0">Where the team disagrees</h3>
+      <span class="row"><span class="lab">Sort by</span><button data-sort="dis" class="on">Disagreement</button><button data-sort="stake">Money at stake</button><button data-sort="plan">Plan order</button></span>
+    </div>
+    <div class="legend"><span><i></i>A person's range, dot = best guess</span><span><i class="c"></i>Computed by the engine</span><span><i class="p"></i>Number in the plan</span><span><i class="s"></i>Values everyone can live with</span></div>
+    <div id="list" style="margin-top:10px"></div>
+  </div>
+  <div class="cols">
+    <div class="card">
+      <h3>Track record by team</h3>
+      <table id="byTeam"></table>
+      <p class="note">"Said" is the confidence people gave; "landed" is how often the actual fell inside their range. Close together means well calibrated. Scored by team and driver type, not by person: the point is better forecasts, not a league table.</p>
+    </div>
+    <div class="card">
+      <h3>Track record by driver type</h3>
+      <table id="byType"></table>
+      <p class="note">Lean shows which way the misses went: above the range or below it.</p>
+    </div>
+  </div>
+  <div class="card">
+    <h3>How this would live in Pigment</h3>
+    <p class="sub">Everything on this page is computed by the engine except the reasons, which people type. Nothing here is written by a language model.</p>
+    <pre>Beliefs (transaction list)   Assumption · Person · Low · Best guess · High · Confidence · Reason · Date
+'Belief Spread'              = 1 - ('Shared Range' / 'Full Range')                 by Assumption
+'Money at Stake'             = 'Full Range' * 'USD per Unit'                        by Assumption
+'Landed In Range'            = IF('Actual' &gt;= 'Beliefs'.Low AND 'Actual' &lt;= 'Beliefs'.High, 1, 0)
+'Calibration Gap'            = AVG('Beliefs'.Confidence) - AVG('Landed In Range')  by Team, Driver Type</pre>
+    <p class="note">In the frame, adding a belief would write one row to the Beliefs list (Pigment asks for approval first), and the owner of the assumption still chooses the number that goes into the plan.</p>
+  </div>
+</div>
+<div id="tip" role="tooltip"></div>
+<script src="../engagement/tracer.config.js"></script>
+<script src="../shared/tracer-config.js"></script>
+<script>TracerConfig.script('beliefs')</script>
+<script>
+(function () {
+  var D = window.BELIEFS, $ = function (id) { return document.getElementById(id); }, S = { sort: 'dis', open: {} };
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function money(v) { return '$' + (v >= 10 ? v.toFixed(0) : v.toFixed(1)) + 'M'; }
+  function strip(a, m) {
+    var bs = D.all(a), W = 760, L = 128, R = 18, rowH = 22, top = 14, H = top + bs.length * rowH + 20;
+    var lo = Math.min(m.lo, a.plan), hi = Math.max(m.hi, a.plan);
+    bs.forEach(function (b) { lo = Math.min(lo, b.lo); hi = Math.max(hi, b.hi); });
+    var pad = (hi - lo) * 0.08 || 1; lo -= pad; hi += pad;
+    var x = function (v) { return L + (v - lo) / (hi - lo) * (W - L - R); };
+    var s = '<svg class="strip" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Ranges for ' + esc(a.name) + '">';
+    if (m.overlap > 0) s += '<rect class="shared" x="' + x(m.sharedLo) + '" y="' + (top - 6) + '" width="' + Math.max(2, x(m.sharedHi) - x(m.sharedLo)) + '" height="' + (bs.length * rowH) + '" rx="3"/>';
+    s += '<line class="plan" x1="' + x(a.plan) + '" x2="' + x(a.plan) + '" y1="' + (top - 10) + '" y2="' + (top + bs.length * rowH - 2) + '"/>';
+    s += '<text x="' + x(a.plan) + '" y="' + (H - 4) + '" text-anchor="middle" style="fill:var(--accent)">Plan ' + esc(D.fmt(a, a.plan)) + '</text>';
+    bs.forEach(function (b, i) {
+      var p = D.person(b.who), y = top + i * rowH + 4, cls = 'b' + (p.computed ? ' calc' : '') + (b.who === 'you' ? ' mine' : '');
+      s += '<g class="' + cls + '" data-tip="' + esc(p.name + ': ' + D.fmt(a, b.lo) + ' to ' + D.fmt(a, b.hi) + ', best guess ' + D.fmt(a, b.mid) + ', ' + b.conf + '% sure') + '">';
+      s += '<text class="who" x="0" y="' + (y + 4) + '">' + esc(p.name) + '</text>';
+      s += '<line class="rng" x1="' + x(b.lo) + '" x2="' + x(b.hi) + '" y1="' + y + '" y2="' + y + '"/>';
+      s += '<circle class="mid" cx="' + x(b.mid) + '" cy="' + y + '" r="5"/>';
+      s += '<rect class="hit" x="0" y="' + (y - 10) + '" width="' + W + '" height="20"/></g>';
+    });
+    return s + '</svg>';
+  }
+  function card(a) {
+    var m = D.measures(a), mine = D.mine()[a.id], open = !!S.open[a.id];
+    var h = '<div class="as" data-a="' + a.id + '"><div class="hd"><div><span class="nm">' + esc(a.name) + '</span> <span class="meta">' + esc(a.region) + ' · ' + esc(a.type) + ' · plan owner ' + esc(D.person(a.owner).name) + '</span></div>';
+    h += '<div class="row"><span class="meter" title="Half from how little the ranges overlap, half from how far apart the best guesses are. 0 = full agreement.">Disagreement <i style="--v:' + Math.round(m.disagreement * 100) + '%"></i> <b style="color:var(--ink)">' + Math.round(m.disagreement * 100) + '</b></span><span class="meter">At stake <b style="color:var(--ink)">' + money(m.atStake) + '</b></span></div></div>';
+    h += strip(a, m);
+    h += '<p class="note" style="margin-top:2px">' + (m.overlap <= 0 ? 'No single value fits everyone: best guesses run from ' + esc(D.fmt(a, m.midLo)) + ' to ' + esc(D.fmt(a, m.midHi)) + '.' : 'Everyone can live with ' + esc(D.fmt(a, m.sharedLo)) + ' to ' + esc(D.fmt(a, m.sharedHi)) + '.') + (a.plan < m.sharedLo || a.plan > m.sharedHi ? ' The plan sits outside that.' : '') + '</p>';
+    h += '<details' + (open ? ' open' : '') + ' data-d="' + a.id + '"><summary>Reasons, and add your own</summary><ul class="why">';
+    D.all(a).forEach(function (b) { var p = D.person(b.who); h += '<li class="' + (p.computed ? 'calc' : '') + '"><div><b>' + esc(p.name) + '</b><br><span>' + esc(p.role) + '</span></div><div>' + esc(b.why) + '</div><div>' + (p.computed ? '<span class="tag calc">Computed</span>' : '<span class="tag">' + b.conf + '% sure</span>') + '</div></li>'; });
+    h += '</ul><div class="add" data-add="' + a.id + '"><label>Low<input type="number" step="any" name="lo" value="' + (mine ? mine.lo : '') + '"></label><label>Best guess<input type="number" step="any" name="mid" value="' + (mine ? mine.mid : '') + '"></label><label>High<input type="number" step="any" name="hi" value="' + (mine ? mine.hi : '') + '"></label><label>How sure (%)<input type="number" min="5" max="99" name="conf" value="' + (mine ? mine.conf : 70) + '"></label><label>Why<input type="text" name="why" maxlength="200" placeholder="What do you know that the model does not?" value="' + (mine ? esc(mine.why) : '') + '"></label><span class="row"><button class="pri" data-save="' + a.id + '">' + (mine ? 'Update mine' : 'Add mine') + '</button>' + (mine ? '<button data-del="' + a.id + '">Remove</button>' : '') + '</span></div><div class="err" data-err="' + a.id + '"></div></details></div>';
+    return h;
+  }
+  function calib(key, el) {
+    var g = {}; D.HISTORY.forEach(function (r) { var k = r[key]; g[k] = g[k] || { n: 0, hit: 0, said: 0, lean: 0 }; g[k].n += r.n; g[k].hit += r.hit; g[k].said += r.conf * r.n; g[k].lean += r.lean * (r.n - r.hit); });
+    var h = '<thead><tr><th class="l">' + (key === 'team' ? 'Team' : 'Driver type') + '</th><th>Beliefs</th><th>Said</th><th>Landed</th><th>Gap</th><th class="l">Lean</th></tr></thead><tbody>';
+    Object.keys(g).forEach(function (k) { var v = g[k], said = v.said / v.n, land = v.hit / v.n * 100, gap = land - said;
+      h += '<tr><td class="l">' + (k === 'Computed' ? '<span class="tag calc">Engine trend</span>' : esc(k)) + '</td><td>' + v.n + '</td><td>' + said.toFixed(0) + '%</td><td>' + land.toFixed(0) + '%</td><td class="' + (Math.abs(gap) <= 10 ? 'pos' : 'neg') + '">' + (gap > 0 ? '+' : '') + gap.toFixed(0) + '</td><td class="l">' + (Math.abs(gap) <= 10 ? 'Well calibrated' : gap < 0 ? 'Too sure' : 'Too cautious') + (v.lean > 0.5 ? ', misses ran high' : v.lean < -0.5 ? ', misses ran low' : '') + '</td></tr>'; });
+    el.innerHTML = h + '</tbody>';
+  }
+  function render() {
+    var as = D.ASSUMPTIONS.slice(), ms = {}; as.forEach(function (a) { ms[a.id] = D.measures(a); });
+    if (S.sort === 'dis') as.sort(function (a, b) { return ms[b.id].disagreement - ms[a.id].disagreement; });
+    if (S.sort === 'stake') as.sort(function (a, b) { return ms[b.id].atStake - ms[a.id].atStake; });
+    $('list').innerHTML = as.map(card).join('');
+    var top = as.slice().sort(function (a, b) { return ms[b.id].disagreement - ms[a.id].disagreement; })[0];
+    var nb = 0, ppl = {}; D.ASSUMPTIONS.forEach(function (a) { D.all(a).forEach(function (b) { if (!D.person(b.who).computed) { nb++; ppl[b.who] = 1; } }); });
+    var stake = D.ASSUMPTIONS.reduce(function (s, a) { return s + ms[a.id].atStake; }, 0), outside = D.ASSUMPTIONS.filter(function (a) { var m = ms[a.id]; return m.overlap <= 0 || a.plan < m.sharedLo || a.plan > m.sharedHi; }).length;
+    $('tiles').innerHTML = '<div class="tile"><span>Opinions behind the plan</span><b>' + nb + '</b><small>from ' + Object.keys(ppl).length + ' people on ' + D.ASSUMPTIONS.length + ' assumptions</small></div>' +
+      '<div class="tile"><span>Biggest disagreement</span><b>' + esc(top.region) + ' ' + esc(top.type.toLowerCase()) + '</b><small>' + esc(top.name) + '</small></div>' +
+      '<div class="tile"><span>Revenue between the lowest and highest views</span><b>' + money(stake) + '</b><small>summed across assumptions</small></div>' +
+      '<div class="tile"><span>Plan numbers no one fully agrees with</span><b>' + outside + ' of ' + D.ASSUMPTIONS.length + '</b><small>plan sits outside the range everyone shares</small></div>';
+    calib('team', $('byTeam')); calib('type', $('byType'));
+    document.querySelectorAll('[data-sort]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-sort') === S.sort); });
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest('button'); if (!t) return;
+    if (t.hasAttribute('data-sort')) { S.sort = t.getAttribute('data-sort'); render(); return; }
+    var id = t.getAttribute('data-save') || t.getAttribute('data-del'); if (!id) return;
+    var mine = D.mine();
+    if (t.hasAttribute('data-del')) { delete mine[id]; D.store('beliefs-mine', mine); S.open[id] = 1; render(); return; }
+    var box = document.querySelector('[data-add="' + id + '"]'), v = function (n) { return box.querySelector('[name=' + n + ']').value; };
+    var lo = parseFloat(v('lo')), mid = parseFloat(v('mid')), hi = parseFloat(v('hi')), conf = parseInt(v('conf'), 10), err = document.querySelector('[data-err="' + id + '"]');
+    if ([lo, mid, hi].some(isNaN)) { err.textContent = 'Enter a low, a best guess and a high.'; return; }
+    if (!(lo <= mid && mid <= hi)) { err.textContent = 'Low must be at most the best guess, and the best guess at most the high.'; return; }
+    mine[id] = { who: 'you', lo: lo, mid: mid, hi: hi, conf: isNaN(conf) ? 70 : Math.max(5, Math.min(99, conf)), why: v('why').trim() || 'No reason given.', at: new Date().toISOString().slice(0, 10) };
+    D.store('beliefs-mine', mine); S.open[id] = 1; render();
+  });
+  document.addEventListener('toggle', function (e) { var d = e.target; if (d.hasAttribute && d.hasAttribute('data-d')) { if (d.open) S.open[d.getAttribute('data-d')] = 1; else delete S.open[d.getAttribute('data-d')]; } }, true);
+  var tip = $('tip');
+  document.addEventListener('mousemove', function (e) { var g = e.target.closest && e.target.closest('[data-tip]'); if (!g) { tip.style.display = 'none'; return; } tip.textContent = g.getAttribute('data-tip'); tip.style.display = 'block'; tip.style.left = Math.min(e.clientX + 12, innerWidth - 290) + 'px'; tip.style.top = (e.clientY + 14) + 'px'; });
+  window.addEventListener('storage', function (e) { if (e.key === 'frame-studio:beliefs-mine') render(); });
+  render();
+})();
+</script>
+</body>
+</html>

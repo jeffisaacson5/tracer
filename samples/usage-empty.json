@@ -1,0 +1,53 @@
+{
+ "generated": "2026-11-20T20:14:42.910Z",
+ "sessions": [],
+ "events": [],
+ "agents": [],
+ "mcp": [],
+ "prices": {
+  "opus-5-5": [
+   4,
+   20,
+   5,
+   0.2
+  ],
+  "sonnet-5-5": [
+   2,
+   10,
+   2.5,
+   0.1
+  ],
+  "opus-5": [
+   5,
+   25,
+   6.25,
+   0.5
+  ],
+  "fable-5-1": [
+   10,
+   50,
+   12.5,
+   1.0
+  ],
+  "sonnet-5": [
+   2,
+   10,
+   2.5,
+   0.2
+  ],
+  "haiku-4-5": [
+   1,
+   5,
+   1.25,
+   0.1
+  ],
+  "opus-4-8": [
+   5,
+   25,
+   6.25,
+   0.5
+  ]
+ },
+ "mcp_events": [],
+ "note": "Empty usage log. Each person's own log goes in personal/usage.json."
+}

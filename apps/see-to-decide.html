@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>See to decide</title>
+<meta name="claude:search" content="A working argument that people make better decisions about a complex data landscape when they can see it and push on it than when they read about it. Answer three decisions on a sample data platform from text, then from a live lineage map, and compare. A short timed test measures text, a still map and a touchable map on you.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Roboto+Mono:wght@400;500&display=swap">
+<style>
+:root{--bg:#F0EBE1;--surface:#FBF8F3;--sunk:#E8E1D4;--raise:#FDFBF7;--ink:#1F1E1D;--ink-2:#3D3A35;--muted:#655F55;--faint:#857E72;--line:#DCD4C5;--line-soft:#E9E2D6;--accent:#B04F2B;--accent-ink:#FFFDF9;--accent-soft:#F2DDD0;--ok:#2F6B3F;--ok-soft:#DDE9DC;--bad:#A8322B;--shadow:0 1px 2px rgba(31,30,29,.06),0 8px 24px -12px rgba(61,48,32,.20);--f-mono:"Roboto Mono",ui-monospace,Menlo,monospace}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
+main{max-width:1320px;margin:0 auto;padding:22px max(18px,2vw) 60px;display:grid;gap:30px;grid-template-columns:minmax(0,1fr)}
+h1{font-size:26px;line-height:1.15;letter-spacing:-.02em;margin:0 0 6px}h2{font-size:19px;line-height:1.25;letter-spacing:-.01em;margin:0 0 3px}h3{font-size:15.5px;line-height:1.35;margin:0}
+p{margin:0}.m{color:var(--muted);max-width:76ch}a{color:var(--ink);text-underline-offset:3px}
+button{font:inherit;font-weight:500;color:inherit;background:var(--raise);border:1px solid var(--line);border-radius:8px;padding:6px 14px;min-height:44px;cursor:pointer}
+button:hover{border-color:var(--faint)}button:disabled{opacity:.45;cursor:default}button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--surface)}
+button.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);overflow:hidden;margin-top:12px}
+.bar{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--line)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) 340px}
+.side{border-left:1px solid var(--line);padding:16px;display:grid;gap:12px;align-content:start}
+.scroll{overflow-x:auto}
+.scroll svg{display:block}
+.txt{padding:18px 22px;columns:2 340px;column-gap:36px;font-size:14.5px}.txt p{break-inside:avoid;padding:3px 0}
+.opt{display:grid;gap:0;border-top:1px solid var(--line-soft)}.opt label{display:flex;gap:10px;align-items:center;min-height:44px;border-bottom:1px solid var(--line-soft);cursor:pointer}.opt input{width:19px;height:19px;accent-color:var(--ink);margin:0;flex:none}.opt span:nth-of-type(1){flex:1}
+.good{color:var(--ok);font-weight:600}.miss{color:var(--bad);font-weight:600}
+.mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+svg text{font:500 13px Inter,system-ui,sans-serif;fill:var(--ink)}svg .st{font-weight:600;fill:var(--muted)}
+.b rect{fill:var(--raise);stroke:var(--line);stroke-width:1.2;transition:fill .35s,stroke .35s}.b.tap{cursor:pointer}.b.tap:hover rect{stroke:var(--ink)}
+.b:focus{outline:none}.b:focus-visible rect{stroke:var(--ink);stroke-width:2.5}
+.b.me rect{fill:var(--accent);stroke:var(--accent)}.b.me text{fill:var(--accent-ink)}
+.b.hit rect{fill:var(--accent-soft);stroke:var(--accent)}.b.off rect{fill:var(--surface);stroke-dasharray:4 4}.b.off text{fill:var(--faint);text-decoration:line-through}
+.b.cov rect{fill:var(--ok-soft);stroke:var(--ok)}.b.dim{opacity:.38}
+.e{fill:none;stroke:#C9BFAD;stroke-width:1.3;transition:stroke .35s,opacity .35s}.live .e{stroke-dasharray:3 7;stroke-linecap:round;stroke-width:1.7;animation:f 1.3s linear infinite}@keyframes f{to{stroke-dashoffset:-20}}
+.e.hit{stroke:var(--accent);stroke-width:2.2}.e.cov{stroke:var(--ok);stroke-width:2.2}.e.dim,.e.off{opacity:.22}
+.list{list-style:none;margin:10px 0 0;padding:0;border-top:1px solid var(--line)}.list li{border-bottom:1px solid var(--line);padding:12px 0;display:grid;grid-template-columns:26px minmax(0,1fr);gap:12px}.list svg{width:22px;height:22px;fill:none;stroke:var(--ink-2);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;margin-top:1px}.list p{color:var(--muted);max-width:86ch}.list a{font-size:14px}
+.res{display:grid;gap:10px}.res .r{display:grid;grid-template-columns:150px minmax(0,1fr);gap:4px 14px;align-items:center}.res .t{height:24px;border-radius:5px;background:var(--ink-2)}.res .t.hot{background:var(--accent)}.res .g{display:flex;gap:10px;align-items:center}.res .g .t{min-width:3px}.res .g span{white-space:nowrap}
+.pad{padding:16px}
+@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}.side{border-left:0;border-top:1px solid var(--line)}}
+@media(max-width:560px){.res .r{grid-template-columns:minmax(0,1fr)}.txt{padding:14px 16px}}
+@media(prefers-reduced-motion:reduce){.live .e{animation:none;stroke-dasharray:none}.b rect,.e{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>See to decide</h1><p class="m">A data landscape can be written down completely and still hide what matters. The bet here is that when you can see the whole thing, push on it and sit with it, you make decisions you wouldn’t have made from the document. Try it on three real kinds of decision, then test it on yourself.</p></header>
+
+<section aria-labelledby="h2d"><h2 id="h2d">Three decisions on one landscape</h2><p class="m">Answer from the text first. Then the same landscape opens as a live map, and you can change your mind. The company and every figure are made up.</p>
+<div class="card"><div class="bar"><div class="row" id="tabs" role="group" aria-label="Decision"></div><span class="m" id="mode" role="status"></span></div>
+<div class="two"><div id="view"></div><div class="side" id="side"></div></div></div></section>
+
+<section aria-labelledby="h2t"><h2 id="h2t">Test it on yourself</h2><p class="m">Six short rounds, about three minutes. Every round is a new landscape of the same size and the same kind of question: something is late, so which outputs go stale? Two rounds are text, two are a still map, and two are a map you can tap.</p>
+<div class="card" id="test"></div></section>
+
+<section><h2>Why this can work, and where it breaks</h2><ul class="list" id="why"></ul></section>
+<section><h2>Run it with a team in 20 minutes</h2><ul class="list" id="how"></ul></section>
+<section><h2>Do it on a fuller landscape</h2><ul class="list" id="next"></ul></section>
+</main>
+<script>
+(function () {
+  'use strict';
+  const $ = (i) => document.getElementById(i);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const still = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const join = (a) => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
+
+  /* ---- the sample landscape: [id, name, stage, built from, minutes in the nightly run] ---- */
+  const STAGES = ['Sources', 'Raw tables', 'Shared models', 'Plan inputs', 'Plan results', 'Boards'];
+  const BASE = make([
+    ['crm', 'CRM', 0, [], 6], ['bill', 'Billing', 0, [], 7], ['hr', 'HR system', 0, [], 3], ['gl', 'General ledger', 0, [], 8], ['fx', 'FX rates', 0, [], 1], ['web', 'Web events', 0, [], 14],
+    ['rdeal', 'Raw deals', 1, ['crm'], 4], ['rinv', 'Raw invoices', 1, ['bill'], 5], ['rppl', 'Raw people', 1, ['hr'], 2], ['rgl', 'Raw ledger', 1, ['gl'], 6], ['rfx', 'Raw rates', 1, ['fx'], 1], ['rweb', 'Raw events', 1, ['web'], 11],
+    ['cust', 'Customers', 2, ['rdeal', 'rinv'], 4], ['deal', 'Deals in USD', 2, ['rdeal', 'rfx'], 3], ['inv', 'Invoices in USD', 2, ['rinv', 'rfx'], 4], ['head', 'Headcount', 2, ['rppl'], 2], ['led', 'Ledger in USD', 2, ['rgl', 'rfx'], 5], ['sess', 'Sessions', 2, ['rweb'], 9],
+    ['arr', 'ARR', 3, ['deal', 'inv', 'cust'], 3], ['book', 'Bookings', 3, ['deal'], 2], ['opex', 'Operating costs', 3, ['led'], 3], ['camp', 'Campaign scores', 3, ['sess', 'rdeal'], 6], ['churn', 'Churn risk', 3, ['sess', 'cust'], 8], ['terr', 'Territory plan', 3, ['cust'], 4],
+    ['comm', 'Commission', 4, ['book', 'head'], 2], ['pay', 'Payroll', 4, ['head', 'comm'], 2], ['cash', 'Cash forecast', 4, ['inv', 'pay', 'opex'], 3],
+    ['bRev', 'Revenue board', 5, ['arr', 'book'], 1], ['bSales', 'Sales board', 5, ['book', 'comm'], 1], ['bHead', 'Headcount board', 5, ['pay'], 1], ['bCash', 'Cash board', 5, ['cash'], 1], ['bSpend', 'Spend board', 5, ['opex'], 1], ['bPack', 'Board pack', 5, ['arr', 'opex', 'cash'], 2],
+  ], STAGES);
+
+  function make(rows, stages) {
+    const n = rows.map(([id, t, s, from, min]) => ({ id, t, s, from, min })), by = {};
+    n.forEach((x) => { by[x.id] = x; x.to = []; });
+    n.forEach((x) => x.from.forEach((f) => by[f].to.push(x.id)));
+    return { n, by, stages, last: stages.length - 1 };
+  }
+  /* everything built on a block, with how many steps away it is */
+  function down(L, id) {
+    const d = { [id]: 0 }, q = [id];
+    while (q.length) { const x = q.shift(); L.by[x].to.forEach((t) => { if (d[t] === undefined) { d[t] = d[x] + 1; q.push(t); } }); }
+    return d;
+  }
+  const ends = (L, id) => Object.keys(down(L, id)).filter((x) => L.by[x].s === L.last);
+  const names = (L, a) => a.map((x) => L.by[x].t);
+
+  /* ---- drawing ---- */
+  const BW = 122, BH = 32, HEADER = 34;
+  function draw(L, o) {
+    const cols = L.stages.length, gap = o.gap || 42, W = cols * BW + (cols - 1) * gap + 28, most = Math.max(...L.stages.map((_, s) => L.n.filter((x) => x.s === s).length));
+    const pitch = o.pitch || 62, H = HEADER + most * pitch + 12, pos = {};
+    L.stages.forEach((_, s) => { const c = L.n.filter((x) => x.s === s), sp = (H - HEADER - 12) / c.length; c.forEach((x, i) => { pos[x.id] = [14 + s * (BW + gap), HEADER + sp * (i + .5)]; }); });
+    const edges = L.n.flatMap((x) => x.from.map((f) => { const a = pos[f], b = pos[x.id], x1 = a[0] + BW, x2 = b[0], k = Math.max(20, (x2 - x1) / 2); return `<path class="e" data-e="${f}>${x.id}" d="M${x1} ${a[1]}C${x1 + k} ${a[1]} ${x2 - k} ${b[1]} ${x2} ${b[1]}"/>`; })).join('');
+    return `<div class="scroll" tabindex="0" role="group" aria-label="Map of the landscape, left to right"><svg class="${o.live ? 'live' : ''}" viewBox="0 0 ${W} ${H}" style="width:max(100%,${Math.round(W * .82)}px);min-width:${W > 700 ? 780 : 560}px">${L.stages.map((t, s) => `<text class="st" x="${14 + s * (BW + gap)}" y="20">${esc(t)}</text>`).join('')}${edges}${L.n.map((x) => { const p = pos[x.id]; return `<g class="b${o.tap ? ' tap' : ''}" data-b="${x.id}"${o.tap ? ` tabindex="0" role="button" aria-label="${esc(x.t)}"` : ''}><rect x="${p[0]}" y="${p[1] - BH / 2}" width="${BW}" height="${BH}" rx="7"/><text x="${p[0] + BW / 2}" y="${p[1] + 4.5}" text-anchor="middle">${esc(x.t)}</text></g>`; }).join('')}</svg></div>`;
+  }
+  const asText = (L) => `<div class="txt">${L.n.filter((x) => x.s === 0).length ? `<p>The sources are ${esc(join(L.n.filter((x) => x.s === 0).map((x) => x.t)))}.</p>` : ''}${L.n.filter((x) => x.s > 0).map((x) => `<p>${esc(x.t)} ${x.s === L.last ? 'shows' : 'is built from'} ${esc(join(names(L, x.from)))}.</p>`).join('')}<p>${esc(join(L.n.filter((x) => x.s === L.last).map((x) => x.t)))} are what people open.</p></div>`;
+  /* light up what a block reaches, one step at a time */
+  let timers = [];
+  function clearLight(box) { timers.forEach(clearTimeout); timers = []; box.querySelectorAll('.b,.e').forEach((g) => g.classList.remove('me', 'hit', 'cov', 'dim', 'off')); }
+  function light(box, L, id, cls) {
+    clearLight(box); const d = down(L, id);
+    box.querySelectorAll('.b').forEach((g) => { const k = d[g.dataset.b]; if (k === undefined) g.classList.add('dim'); else if (!k) g.classList.add('me'); else later(k * 420, () => g.classList.add(cls)); });
+    box.querySelectorAll('.e').forEach((e) => { const f = e.dataset.e.split('>')[0]; if (d[f] === undefined) e.classList.add('dim'); else later(d[f] * 420 + 120, () => e.classList.add(cls)); });
+  }
+  const later = (ms, f) => { if (still()) f(); else timers.push(setTimeout(f, ms)); };
+
+  /* ---- the three decisions ---- */
+  const boards = BASE.n.filter((x) => x.s === BASE.last).map((x) => x.id);
+  const D = [
+    { k: 'late', tab: 'Who do you warn?', q: 'The CRM will load four hours late on close day. Which boards will be out of date?', one: false, opts: boards, truth: ends(BASE, 'crm'),
+      hint: 'Tap CRM and watch how far it travels. Then try the others.',
+      why: () => 'The CRM feeds deals, deals feed bookings, bookings feed commission, and commission feeds payroll. That’s how a sales system reaches the headcount and cash boards. Only the spend board is safe.' },
+    { k: 'test', tab: 'Where does the next check go?', q: 'You can afford one more data check. Which source should get it, so that it protects the most boards?', one: true, opts: ['crm', 'bill', 'hr', 'gl', 'fx', 'web'], truth: ['fx'],
+      hint: 'Tap a block to put the check there. Green is everything it protects.',
+      why: () => `FX rates sits under all ${ends(BASE, 'fx').length} boards. It’s also the smallest source here, at ${BASE.by.fx.min} minute of the nightly run, so size tells you nothing about how much depends on it.` },
+    { k: 'cut', tab: 'What can you switch off?', q: 'The nightly run is too long. Which of these could you switch off without touching any board?', one: false, opts: ['web', 'cust', 'camp', 'head', 'churn', 'terr'], truth: ['web', 'cust', 'camp', 'head', 'churn', 'terr'].filter((x) => !ends(BASE, x).length),
+      hint: 'Tap blocks to switch them off. Any board that loses something turns red-brown.',
+      why: () => { const dead = BASE.n.filter((x) => !ends(BASE, x.id).length), sum = dead.reduce((s, x) => s + x.min, 0), all = BASE.n.reduce((s, x) => s + x.min, 0); return `Of these ${BASE.n.length} blocks, ${dead.length} reach no board: ${dead.map((x) => `${x.t} ${x.min}`).join(' + ')} = ${sum} minutes. That’s ${Math.round(sum / all * 100)}% of the ${all} minute run. Ask who uses them before you cut, because a map of boards can’t see someone who queries a table directly.`; } },
+  ];
+  const st = D.map(() => ({ phase: 0, text: [], map: [], off: new Set() })); let cur = 0;
+  const right = (d, a) => d.one ? (a[0] === d.truth[0] ? 1 : 0) : d.opts.filter((o) => a.includes(o) === d.truth.includes(o)).length;
+  const outOf = (d) => (d.one ? 1 : d.opts.length);
+  const scoreTxt = (d, a) => d.one ? (right(d, a) ? 'right' : `${BASE.by[a[0]].t}, not right`) : `${right(d, a)} of ${outOf(d)} right`;
+  function paint() {
+    const d = D[cur], s = st[cur]; clearTimers();
+    $('tabs').innerHTML = D.map((x, i) => `<button type="button" data-tab="${i}" aria-pressed="${i === cur}">${x.tab}</button>`).join('');
+    $('mode').textContent = s.phase ? 'The same landscape as a map' : 'The landscape as text';
+    $('view').innerHTML = s.phase ? draw(BASE, { live: true, tap: true, pitch: 72 }) : asText(BASE);
+    panel(); if (s.phase && d.k === 'cut') showOff();
+  }
+  const clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
+  let note = '';
+  function panel() {
+    const d = D[cur], s = st[cur], a = s.phase ? s.map : s.text, done = s.phase === 2;
+    $('side').innerHTML = `<h3>${d.q}</h3>
+      ${s.phase === 1 ? `<p class="m" id="note" role="status">${note || d.hint}</p>` : ''}
+      <div class="opt">${d.opts.map((o) => `<label><input type="${d.one ? 'radio' : 'checkbox'}" name="o" id="o-${o}" value="${o}" ${a.includes(o) ? 'checked' : ''} ${done ? 'disabled' : ''}><span>${esc(BASE.by[o].t)}</span>${done ? `<span class="${d.truth.includes(o) ? 'good' : 'm'}">${d.truth.includes(o) ? 'Yes' : 'No'}</span>` : ''}</label>`).join('')}</div>
+      ${s.phase === 0 ? `<div class="row"><button type="button" class="pri" id="lock" ${a.length ? '' : 'disabled'}>Lock it in and see the map</button></div>` : ''}
+      ${s.phase === 1 ? `<div class="row"><button type="button" class="pri" id="decide" ${a.length ? '' : 'disabled'}>Decide</button></div>` : ''}
+      ${done ? `<p>From the text: <b>${scoreTxt(d, s.text)}</b>.<br>With the map: <b>${scoreTxt(d, s.map)}</b>.</p><p>${d.why()}</p><div class="row">${cur < 2 ? '<button type="button" class="pri" id="nextd">Next decision</button>' : ''}<button type="button" id="again">Do it again</button></div>` : ''}`;
+  }
+  function showOff() {
+    const s = st[cur], box = $('view'), off = s.off, hurt = new Set([...off].flatMap((x) => ends(BASE, x)));
+    clearLight(box);
+    box.querySelectorAll('.b').forEach((g) => { const id = g.dataset.b; if (off.has(id)) g.classList.add('off'); else if (hurt.has(id)) g.classList.add('hit'); });
+    box.querySelectorAll('.e').forEach((e) => { const [a, b] = e.dataset.e.split('>'); if (off.has(a) || off.has(b)) e.classList.add('off'); });
+    const min = [...off].reduce((t, x) => t + BASE.by[x].min, 0);
+    note = off.size ? `${off.size} off, ${min} minutes saved. ${hurt.size ? `${esc(join(names(BASE, boards.filter((x) => hurt.has(x)))))} ${hurt.size > 1 ? 'lose' : 'loses'} something.` : 'No board notices.'}` : '';
+  }
+  function act(id) {
+    const d = D[cur], s = st[cur], t = esc(BASE.by[id].t), hit = ends(BASE, id), L = $('view');
+    if (d.k === 'cut') { if (s.off.has(id)) s.off.delete(id); else s.off.add(id); showOff(); }
+    else { light(L, BASE, id, d.k === 'late' ? 'hit' : 'cov'); const list = join(names(BASE, hit)); note = BASE.by[id].s === BASE.last ? `${t} is a board. Try something that feeds it.` : d.k === 'late' ? (hit.length ? `If ${t} is late, so ${hit.length > 1 ? 'are' : 'is'} ${esc(list)}.` : `If ${t} is late, no board changes.`) : `A check on ${t} protects ${hit.length} of ${boards.length} boards.`; }
+    if ($('note')) $('note').innerHTML = note || d.hint;
+  }
+  document.addEventListener('click', (e) => {
+    const g = e.target.closest('.b.tap');
+    if (g) { if ($('view').contains(g)) act(g.dataset.b); else tapTest(g.dataset.b); return; }
+    const go = e.target.closest('a[data-go]'); if (go) { e.preventDefault(); try { parent.location.hash = go.dataset.go; } catch (x) {} return; }
+    const b = e.target.closest('button'); if (!b) return; const s = st[cur];
+    if (b.dataset.tab) { cur = +b.dataset.tab; note = ''; paint(); }
+    else if (b.id === 'lock') { s.phase = 1; s.map = [...s.text]; note = ''; paint(); }
+    else if (b.id === 'decide') { s.phase = 2; panel(); if (D[cur].k === 'late') light($('view'), BASE, 'crm', 'hit'); else if (D[cur].k === 'test') light($('view'), BASE, 'fx', 'cov'); else { s.off = new Set(BASE.n.filter((x) => !ends(BASE, x.id).length).map((x) => x.id)); showOff(); } }
+    else if (b.id === 'nextd') { cur++; note = ''; paint(); }
+    else if (b.id === 'again') { st[cur] = { phase: 0, text: [], map: [], off: new Set() }; note = ''; paint(); }
+    else testClick(b);
+  });
+  document.addEventListener('keydown', (e) => { const g = e.target.closest && e.target.closest('.b.tap'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); g.dispatchEvent(new MouseEvent('click', { bubbles: true })); } });
+  $('side').addEventListener('change', () => { const s = st[cur], a = [...$('side').querySelectorAll('.opt input:checked')].map((i) => i.value); if (s.phase) s.map = a; else s.text = a; const b = $('lock') || $('decide'); if (b) b.disabled = !a.length; });
+
+  /* ---- the timed test: a new 20-block landscape each round, same size, same question ---- */
+  const WORDS = 'Amber Birch Cedar Delta Ember Fjord Grove Harbor Iris Juniper Kestrel Lagoon Maple Nectar Onyx Pebble Quartz Raven Sable Thistle Umber Violet Willow Yarrow'.split(' ');
+  function random(rnd) {
+    const w = [...WORDS]; for (let i = w.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [w[i], w[j]] = [w[j], w[i]]; }
+    const rows = [], id = (s, i) => 'n' + s + i;
+    for (let s = 0; s < 5; s++) for (let i = 0; i < 4; i++) { const from = []; if (s) { const a = Math.floor(rnd() * 4); from.push(id(s - 1, a)); if (rnd() < .45) { const b = (a + 1 + Math.floor(rnd() * 3)) % 4; from.push(id(s - 1, b)); } } rows.push([id(s, i), w[s * 4 + i], s, from, 1]); }
+    return make(rows, ['Sources', 'Step 1', 'Step 2', 'Step 3', 'Outputs']);
+  }
+  /* pick one where the late source reaches two or three of the four outputs, so guessing doesn't pay */
+  function round(rnd) { for (let k = 0; k < 500; k++) { const L = random(rnd), s = L.n.filter((x) => x.s === 0 && [2, 3].includes(ends(L, x.id).length)), dn = L.n.reduce((t, x) => t + x.from.length, 0); if (s.length && dn >= 21 && dn <= 25) return { L, late: s[Math.floor(rnd() * s.length)].id }; } }
+  const ORDER = ['text', 'still', 'touch', 'touch', 'still', 'text'];
+  const KIND = { text: 'Text', still: 'Still map', touch: 'Map you can tap' };
+  let T = null, past = null; try { past = JSON.parse(localStorage.getItem('tracer.see.test')); } catch (e) {}
+  function paintTest() {
+    const o = $('test');
+    if (!T) { o.innerHTML = `<div class="pad res">${past && past.length === 6 ? results(past) : '<p>You’ll be timed from the moment each landscape appears. Being right matters more than being fast.</p>'}<div class="row"><button type="button" class="pri" id="tGo">${past ? 'Run it again' : 'Start the test'}</button></div></div>`; return; }
+    const r = T.r, k = ORDER[T.i], outs = r.L.n.filter((x) => x.s === 4);
+    o.innerHTML = `<div class="bar"><b>Round ${T.i + 1} of 6. ${KIND[k]}</b><button type="button" id="tStop">Stop</button></div><div class="two"><div id="tView">${k === 'text' ? asText(r.L) : draw(r.L, { tap: k === 'touch', live: k === 'touch', gap: 60, pitch: 74 })}</div><div class="side"><h3>${esc(r.L.by[r.late].t)} is late. Which outputs go stale?</h3><div class="opt">${outs.map((x) => `<label><input type="checkbox" id="t-${x.id}" value="${x.id}"><span>${esc(x.t)}</span></label>`).join('')}</div><div class="row"><button type="button" class="pri" id="tOk">That’s my answer</button></div></div></div>`;
+  }
+  function tapTest(id) { if (T && ORDER[T.i] === 'touch') light($('tView'), T.r.L, id, 'hit'); }
+  function next() { T.r = round(Math.random); paintTest(); T.t0 = performance.now(); }
+  function testClick(b) {
+    if (b.id === 'tGo') { T = { i: 0, res: [] }; next(); }
+    else if (b.id === 'tStop') { T = null; paintTest(); }
+    else if (b.id === 'tOk') {
+      const sec = (performance.now() - T.t0) / 1000, a = [...$('test').querySelectorAll('.opt input:checked')].map((x) => x.value), tr = ends(T.r.L, T.r.late);
+      T.res.push({ k: ORDER[T.i], sec, ok: T.r.L.n.filter((x) => x.s === 4 && a.includes(x.id) === tr.includes(x.id)).length }); clearTimers();
+      if (++T.i < 6) next(); else { past = T.res; T = null; try { localStorage.setItem('tracer.see.test', JSON.stringify(past)); } catch (e) {} paintTest(); }
+    }
+  }
+  function results(R) {
+    const g = ['text', 'still', 'touch'].map((k) => { const x = R.filter((r) => r.k === k); return { k, sec: x.reduce((s, r) => s + r.sec, 0) / x.length, ok: x.reduce((s, r) => s + r.ok, 0) }; });
+    const mx = Math.max(...g.map((x) => x.sec)), top = Math.max(...g.map((x) => x.ok)), best = g.filter((x) => x.ok === top).sort((a, b) => a.sec - b.sec)[0];
+    const say = best.k === 'text' ? 'Text won for you. On this kind of question, the thesis didn’t hold.' : best.k === 'still' ? 'The still map won. Seeing it helped you, and being able to tap it added nothing.' : 'The map you can tap won. It traces the path for you, which is the whole point: that work leaves your head, and you can spend it on the decision.';
+    return `<h3>${say}</h3>${g.map((x) => `<div class="r"><span>${KIND[x.k]}</span><div class="g"><div class="t${x === best ? ' hot' : ''}" style="width:${x.sec / mx * 58}%"></div><span class="mono">${x.sec.toFixed(1)} s, ${x.ok}/8 right</span></div></div>`).join('')}<p class="m">Average seconds per round, and outputs judged correctly over two rounds. Six rounds is a feel for it, not a study. It’s kept in this browser only.</p>`;
+  }
+
+  /* ---- words ---- */
+  const li = (r) => `<li><svg viewBox="0 0 24 24" aria-hidden="true">${r[0]}</svg><div><h3>${r[1]}</h3><p>${r[2]}</p>${r[3] ? `<a href="${r[4]}" target="_blank" rel="noopener">${r[3]}</a>` : ''}</div></li>`;
+  $('why').innerHTML = [
+    ['<rect x="3.500" y="3.500" width="6" height="6" rx="1.500"/><rect x="14.500" y="14.500" width="6" height="6" rx="1.500"/><path d="M9.500 6.500h4a4 4 0 0 1 4 4v4"/>', 'A map does the searching for you', 'In a document, the next fact you need could be anywhere. In a drawing, it’s usually at the end of the line you’re already on. The facts are the same, and using them takes less effort.', 'Larkin and Simon, 1987', 'https://www.sciencedirect.com/science/article/abs/pii/S0364021387800265'],
+    ['<path d="M12 3v18M3 12h18M12 3 9.500 5.500M12 3l2.500 2.500M12 21l-2.500-2.500M12 21l2.500-2.500M3 12l2.500-2.500M3 12l2.500 2.500M21 12l-2.500-2.500M21 12l-2.500 2.500"/>', 'Handling beats describing', 'On a puzzle about joining chains, 43% of people solved it with real chains and 6% with pen and paper. It was one puzzle and 63 people, so treat it as a strong hint.', 'Incubation and interactivity study', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC6994426/'],
+    ['<circle cx="5" cy="6" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="18" r="2"/><path d="M7 6l10-1M6 8l10 9M18 7 8 18M7 7l-1 10"/>', 'It breaks when the map gets big', 'Past about 20 blocks, a plain grid beat a boxes-and-lines map on most tasks. Following a path was the exception, so trace one path at a time and fade the rest.', 'Ghoniem, Fekete and Castagliola, 2004', 'https://iihm.imag.fr/blanch/teaching/infovis/readings/2004-Ghoniem-GraphReadability.pdf'],
+    ['<path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="2.800"/>', 'It breaks when you only watch', 'Over 61 experiments, animations taught only slightly better than still pictures. The person has to do the pushing.', 'Berney and Bétrancourt, 2016', 'https://tecfa.unige.ch/perso/sandra/pdf/Earli2016_berney_betrancourt_FINAL.pdf'],
+    ['<path d="M12 3 2.500 20h19zM12 10v4M12 17v.01"/>', 'It breaks when it feels too good', 'People overrate how well they understand things, most of all when they can see the parts. That’s why every decision above asks for your answer before the map opens.', 'Rozenblit and Keil, 2002', 'https://philpapers.org/rec/ROZTML'],
+    ['<path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/>', 'Text still has its job', 'Definitions, approvals and the record of what was decided belong in words. Our view is that you find the decision on the map, then write it down.'],
+  ].map(li).join('');
+  $('how').innerHTML = [
+    ['<path d="M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16M9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.3-1 .8-1 1.700M12 16.500v.01"/>', 'Bring one decision (2 minutes)', 'Pick something with a date on it, such as what to retire this quarter. “Understand the landscape” isn’t a decision.'],
+    ['<path d="M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3"/>', 'Everyone writes an answer first (3 minutes)', 'From memory and the documents, on their own, before the map is on screen.'],
+    ['<circle cx="12" cy="12" r="8.500"/><path d="M12 7v5l3.500 2"/>', 'Look without talking (3 minutes)', 'Put the map up and leave the room quiet. People notice different things when nobody is explaining.'],
+    ['<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.200"/><circle cx="8" cy="17" r="2.200"/>', 'Break things on purpose (8 minutes)', 'Make a source late. Switch a block off. Whoever is most surprised drives next.'],
+    ['<path d="M5 12.500l4.500 4.500L19 7.500"/>', 'Compare and write it down (4 minutes)', 'Read the first answers out. Record the decision, and what changed your mind. If nothing changed, the document was enough this time.'],
+  ].map(li).join('');
+  const nav = [['blockflow', 'Blockflow', 'A planning model as a map you can animate, follow and question.'], ['flow-3d', 'Data flow in 3D', 'Follow one deal through the whole platform, then break a test and see what goes stale.'], ['enterprise-stack', 'Enterprise stack', 'A whole company’s data architecture, with any product or the entire stack swappable.'], ['decision', 'Decision Frame', 'A page shaped around one decision, for once you’ve found it.']];
+  $('next').innerHTML = nav.map(([v, t, d]) => `<li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg><div><h3><a href="#${v}" data-go="${v}" style="font-size:inherit">${t}</a></h3><p>${d}</p></div></li>`).join('');
+
+  window.SeeToDecide = { BASE, D, ends, round, truth: () => T && ends(T.r.L, T.r.late) };
+  paint(); paintTest();
+})();
+</script>
+</body>
+</html>

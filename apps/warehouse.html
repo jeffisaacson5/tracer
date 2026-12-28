@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Warehouse</title>
+<meta name="claude:search" content="A tool for people who build Pigment planning models on Snowflake or Databricks. It follows one order through a dbt project, table by table, with animation; shows the same change made in dbt and in Pigment side by side; and compares a Pigment metric with a warehouse query to say where the two differ and the likely reason. Opens your own dbt manifest file. Cream pages with a rust accent. Also called data lineage viewer, reconciliation or tie-out tool.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Roboto+Mono:wght@400;500&display=swap">
+<style>
+/* Tracer cream tokens. One rust accent: the thing being followed. Green/amber/red only for status. */
+:root{color-scheme:light;
+  --bg:#F0EBE1;--surface:#FBF8F3;--sunk:#E8E1D4;--raise:#FDFBF7;--ink:#1F1E1D;--ink-2:#3D3A35;--muted:#655F55;--line:#DCD4C5;--line-soft:#E9E2D6;
+  --accent:#B04F2B;--accent-ink:#FFFDF9;--accent-soft:#F2DDD0;--ok:#2F6B3F;--ok-bg:#DFEBDA;--warn:#8A5600;--warn-bg:#F4E7CC;--bad:#A8322B;--bad-bg:#F5DFDD;
+  --pg-bg:#F0F1F3;--pg-line:#D9DCE2;--pg-ink:#4B5160;--pg-cell:#fff;
+  --f-body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;--f-mono:"Roboto Mono",ui-monospace,Menlo,monospace}
+:root[data-theme=dark]{color-scheme:dark;
+  --bg:#1F1E1D;--surface:#262624;--sunk:#30302E;--raise:#2A2927;--ink:#FAF9F5;--ink-2:#E5E3DA;--muted:#B5B3A9;--line:#43423E;--line-soft:#353431;
+  --accent:#D97757;--accent-ink:#1F1E1D;--accent-soft:#4A3026;--ok:#8FC6A0;--ok-bg:#2B3A2F;--warn:#E5B567;--warn-bg:#40351F;--bad:#E58F86;--bad-bg:#452B28;
+  --pg-bg:#2C2E33;--pg-line:#43464E;--pg-ink:#C3C7D1;--pg-cell:#232529}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 var(--f-body);overflow-x:clip;-webkit-font-smoothing:antialiased}
+button,select,input,textarea{font:inherit;color:inherit}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+header{background:var(--surface);border-bottom:1px solid var(--line)}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:12px 0 0}
+.bar strong{font-size:17px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--raise)}
+.seg button{border:0;background:none;padding:8px 14px;min-height:40px;cursor:pointer;color:var(--ink-2)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--surface)}
+.bar .seg{margin-left:auto}
+nav{display:flex;gap:4px;overflow-x:auto;margin-top:8px}
+nav button{flex:none;border:0;border-bottom:3px solid transparent;background:none;padding:10px 12px;min-height:44px;cursor:pointer;color:var(--muted);font-weight:500}
+nav button[aria-selected=true]{color:var(--ink);border-color:var(--accent)}
+main.wrap{padding-top:24px;padding-bottom:56px}
+section{scroll-margin-top:calc(var(--hd,140px) + 20px)}
+h1{font-size:clamp(25px,3.4vw,36px);line-height:1.1;margin:0 0 8px;letter-spacing:-.01em;max-width:24em}
+h2{font-size:19px;line-height:1.25;margin:0 0 6px}
+h3{font-size:15px;margin:0 0 4px}
+p{margin:0 0 10px;max-width:70ch}
+.lede{color:var(--ink-2);font-size:16px}
+.small{font-size:13px;color:var(--muted)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-top:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.btn{border:1px solid var(--line);background:var(--raise);border-radius:9px;padding:8px 14px;min-height:40px;cursor:pointer}
+.btn:hover{border-color:var(--accent)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+.btn:disabled{opacity:.45;cursor:default}
+select,input[type=text],textarea{border:1px solid var(--line);border-radius:9px;background:var(--raise);padding:8px 10px;min-height:40px;font-size:16px;max-width:100%}
+textarea{width:100%;font:13px/1.5 var(--f-mono);min-height:150px;resize:vertical;white-space:pre;overflow:auto}
+label{font-size:13px;font-weight:600;color:var(--ink-2)}
+label.chk{display:inline-flex;gap:8px;align-items:center;min-height:40px;cursor:pointer;font-size:14px;font-weight:500}
+label.chk input{width:18px;height:18px;accent-color:var(--accent)}
+pre{margin:0;background:var(--sunk);border-radius:8px;padding:12px;font:12.5px/1.6 var(--f-mono);overflow:auto;max-height:340px}pre.wrapt{white-space:pre-wrap;overflow-wrap:anywhere}
+mark{background:var(--accent-soft);color:inherit;border-radius:3px;padding:1px 2px;box-shadow:0 0 0 1px var(--accent)}
+.tag{display:inline-block;border-radius:6px;padding:2px 8px;font-size:13px;background:var(--sunk);color:var(--ink-2)}
+.tag.ok{background:var(--ok-bg);color:var(--ok)}.tag.bad{background:var(--bad-bg);color:var(--bad)}.tag.warn{background:var(--warn-bg);color:var(--warn)}
+.err{background:var(--bad-bg);color:var(--bad);border-radius:8px;padding:10px 12px;margin-top:10px}
+a{color:var(--accent)}
+
+/* the model map */
+.map{overflow-x:auto;margin-top:14px;background:var(--surface);border:1px solid var(--line);border-radius:10px}
+.map svg{display:block;margin:0 auto}
+.map text{font:500 12.5px var(--f-body);fill:var(--ink)}
+.map .t2{font-size:11.5px;font-weight:400;fill:var(--muted)}
+.map .n{cursor:pointer}.map .n rect{fill:var(--raise);stroke:var(--line);stroke-width:1.5}
+.map .n:hover rect{stroke:var(--ink-2)}
+.map .n.done rect{stroke:var(--ink-2)}
+.map .n.cur rect{stroke:var(--accent);stroke-width:2.5;fill:var(--accent-soft)}
+.map .n.pg rect{fill:var(--pg-bg);stroke-dasharray:none}
+.map .n.pg.cur rect{fill:var(--accent-soft)}
+.map .e{fill:none;stroke:var(--line);stroke-width:1.6}.map .e.lit{stroke:var(--accent);stroke-width:2.2}
+.map .dot{fill:var(--accent)}
+
+/* the stage: tables drawn as rows, Pigment as a grid */
+.play{display:grid;grid-template-columns:minmax(0,2.35fr) minmax(0,1fr);gap:18px;margin-top:16px}
+.stage{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;min-height:430px;overflow:hidden}
+.sheets>*{flex:none;min-width:max-content}
+.sheets{display:flex;gap:14px;align-items:flex-start;overflow-x:auto}
+.sheet{flex:0 1 auto}
+.sheet.side{opacity:.95}
+.sheet h3 small{font-weight:400;color:var(--muted);font-size:13px;margin-left:6px}
+.vt{border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--raise);display:grid;font:12.5px/1.3 var(--f-mono)}
+.vt>div{display:contents}
+.vt span{padding:7px 9px;border-top:1px solid var(--line-soft);white-space:nowrap}
+.vt .hd span{border-top:0;background:var(--sunk);color:var(--ink-2);font:500 12px/1.3 var(--f-body)}
+.vt .num{text-align:right}
+.vt .hero span{background:var(--accent-soft);font-weight:500}
+.vt .twice span{background:var(--bad-bg)}
+.vt .gone span{color:var(--muted);text-decoration:line-through}
+.vt.pg{background:var(--pg-cell);border-color:var(--pg-line);border-radius:4px}
+.vt.pg span{border-top:1px solid var(--pg-line);border-left:1px solid var(--pg-line);min-width:92px}
+.vt.pg span:first-child{border-left:0}
+.vt.pg .hd span,.vt.pg .rh{background:var(--pg-bg);color:var(--pg-ink);font:500 12.5px/1.3 var(--f-body)}
+.vt.pg .cell.hero{background:var(--accent-soft);box-shadow:inset 0 0 0 2px var(--accent)}
+.vt.pg .cell.blank{background:repeating-linear-gradient(135deg,transparent 0 5px,var(--pg-bg) 5px 7px)}
+.ghost{position:absolute;pointer-events:none;border-radius:6px;background:var(--sunk);border:1px solid var(--line);font:12px/1.2 var(--f-mono);padding:6px 9px;white-space:nowrap;overflow:hidden;z-index:3}
+.ghost.hero{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);z-index:4}
+.ghost.side{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+.dots{display:flex;gap:6px;margin-left:auto}
+.dots button{width:26px;height:30px;border:0;background:none;padding:12px 2px;cursor:pointer}
+.dots button::before{content:"";display:block;height:5px;border-radius:3px;background:var(--line)}
+.dots button.on::before{background:var(--accent)}
+.tell{display:flex;flex-direction:column;gap:12px}
+.tell .say{font-size:17px;line-height:1.45}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.facts div{background:var(--raise);padding:9px 11px;font-size:13px;color:var(--muted)}
+.facts b{display:block;font-size:17px;color:var(--ink);font-variant-numeric:tabular-nums}
+
+/* dbt and Pigment */
+.ways{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.ways button{border:1px solid var(--line);background:var(--raise);border-radius:9px;padding:8px 13px;min-height:42px;cursor:pointer}
+.ways button[aria-pressed=true]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.lane{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;overflow:hidden}
+.lane.p{background:var(--pg-bg);border-color:var(--pg-line)}
+.lane .sheets{min-height:270px;margin:10px 0}
+.lane p{font-size:14.5px;margin:10px 0 0}
+.diff{font-size:17px;line-height:1.45;border-left:0;margin-top:16px;max-width:75ch}
+
+/* tie-out */
+.fall{margin-top:14px;display:grid;gap:3px}
+.fr{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1.5fr) 118px;gap:12px;align-items:center;width:100%;border:1px solid transparent;border-radius:8px;background:none;padding:6px 10px;text-align:left;min-height:44px}
+button.fr{cursor:pointer}button.fr:hover{background:var(--raise)}
+.fr[aria-pressed=true]{background:var(--raise);border-color:var(--accent)}
+.fr .lane2{position:relative;height:22px;background:var(--sunk);border-radius:4px}
+.fr i{position:absolute;top:0;bottom:0;border-radius:3px;background:var(--muted);min-width:2px}
+.fr.end i{background:var(--ink-2)}.fr[aria-pressed=true] i{background:var(--accent)}
+.fr .amt{text-align:right;font:500 13.5px var(--f-mono)}
+.fr.end{font-weight:600}
+.det{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:20px}
+.heat{border-collapse:separate;border-spacing:2px;font:12px var(--f-mono)}
+.heat th{font:500 12.5px var(--f-body);color:var(--muted);text-align:left;padding:4px 6px;white-space:nowrap}
+.heat td{padding:6px 8px;text-align:right;background:var(--raise);border-radius:4px;white-space:nowrap;color:var(--muted)}
+.heat td.off{background:var(--sunk);color:var(--ink)}
+.heat td.sel{background:var(--accent);color:var(--accent-ink)}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.fld{display:grid;gap:4px;margin-bottom:10px}
+.fld input,.fld select{width:100%}
+.scroll{overflow-x:auto}
+table.cmp{border-collapse:collapse;width:100%;font-size:14.5px}
+.cmp th,.cmp td{text-align:left;vertical-align:top;padding:10px 12px 10px 0;border-top:1px solid var(--line)}
+.cmp thead th{border-top:0;color:var(--muted);font-size:13px}
+.cmp th.now,.cmp td.now{background:var(--accent-soft);padding-left:12px}
+.cmp td:first-child{font-weight:600}
+@media(max-width:900px){.play,.two,.det,.grid2{grid-template-columns:minmax(0,1fr)}.stage{min-height:0}}
+@media(max-width:600px){.wrap{padding:0 14px}.fr{grid-template-columns:minmax(0,1fr) 104px}.fr .lane2{grid-column:1/-1;grid-row:2;height:12px}.bar .seg{margin-left:0}.cmp thead{display:none}.cmp tr{display:grid;padding:10px 0;border-top:1px solid var(--line)}.cmp td{border:0;padding:3px 0}.cmp td[data-l]::before{content:attr(data-l) ": ";color:var(--muted)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="bar"><strong>Warehouse</strong><span class="small">What happens to a number before Pigment, and whether it still matches after</span>
+    <span class="seg" id="plat" role="group" aria-label="Warehouse"><button data-p="snowflake" aria-pressed="true">Snowflake</button><button data-p="databricks" aria-pressed="false">Databricks</button></span></div>
+  <nav role="tablist" id="tabs"><button role="tab" data-t="trace">Follow a number</button><button role="tab" data-t="compare">dbt and Pigment</button><button role="tab" data-t="tieout">Tie-out</button><button role="tab" data-t="connect">Connect Claude</button></nav>
+</div></header>
+<main class="wrap">
+
+<section id="trace">
+  <h1 id="trH">Follow one order from the source system to the plan</h1>
+  <p class="lede" id="trL">Each box is a dbt model: one SQL query saved as a table or view. Press Play and watch the marked order move through every one.</p>
+  <div class="row">
+    <span class="seg" id="srcSeg" role="group" aria-label="Project"><button data-s="sample" aria-pressed="true">Sample project</button><button data-s="own" aria-pressed="false">Your dbt project</button></span>
+    <span class="row" id="smpCtl"><label for="ord">Order</label><select id="ord"></select><label class="chk"><input type="checkbox" id="dbl">Add a second yen rate for May</label></span>
+    <span class="row" id="ownCtl" hidden><label class="btn" for="man">Open manifest.json</label><input type="file" id="man" accept=".json,application/json" style="position:absolute;opacity:0;width:1px;height:1px"><label for="mdl" id="mdlL" hidden>Follow back from</label><select id="mdl" hidden></select></span>
+  </div>
+  <div id="trErr" class="err" hidden></div>
+  <div class="map" id="map"></div>
+  <div class="play" id="play">
+    <div><div class="stage" id="stage"></div>
+      <div class="ctl"><button class="btn pri" id="go">Play</button><button class="btn" id="prev">Back</button><button class="btn" id="next">Next</button><span class="dots" id="dots"></span></div></div>
+    <div class="tell" id="tell" aria-live="polite"></div>
+  </div>
+  <div class="card" id="ownInfo" hidden></div>
+  <p class="small" style="margin-top:14px" id="trNote"></p>
+</section>
+
+<section id="compare" hidden>
+  <h1>dbt moves rows. Pigment fills cells.</h1>
+  <p class="lede">The same change, on the same numbers, done both ways. Watch what happens to the shape of the data, because that is where the two really differ.</p>
+  <div class="ways" id="ways"></div>
+  <div class="two"><div class="lane"><h2>dbt</h2><div class="sheets" id="cL"></div><pre id="cS"></pre><p id="cLt"></p></div>
+    <div class="lane p"><h2>Pigment</h2><div class="sheets" id="cR"></div><pre id="cF" class="wrapt"></pre><p id="cRt"></p></div></div>
+  <div class="ctl"><button class="btn pri" id="cGo">Play the change</button><button class="btn" id="cBack">Show before</button></div>
+  <p class="diff" id="cD"></p>
+</section>
+
+<section id="tieout" hidden>
+  <h1 id="tH"></h1>
+  <p class="lede" id="tL"></p>
+  <div class="row"><span class="seg" id="tSeg" role="group" aria-label="Numbers"><button data-s="sample" aria-pressed="true">Sample numbers</button><button data-s="own" aria-pressed="false">Your numbers</button></span><span class="small" id="tNote"></span></div>
+  <div class="card" id="tSetup" hidden>
+    <div class="grid2">
+      <div><h2>1. Pigment</h2>
+        <div class="row" style="margin-bottom:10px"><button class="btn" id="pgRead">Read from my Pigment</button><span class="small" id="pgMsg">or paste a table below</span></div>
+        <div id="pgPick" hidden><div class="fld"><label for="pgApp">Application</label><select id="pgApp"></select></div><div class="fld"><label for="pgMet">Metric</label><select id="pgMet"></select></div><div class="fld"><span style="font-size:13px;font-weight:600">Break down by</span><span class="row" id="pgDims"></span></div><button class="btn" id="pgGet">Get the numbers</button></div>
+        <div class="fld" id="pgAltW" hidden style="margin-top:10px"><label for="pgAlt" id="pgAltL"></label><select id="pgAlt"></select></div>
+        <div class="fld" style="margin-top:10px"><label for="pTxt">Pigment numbers, one row per combination</label><textarea id="pTxt" spellcheck="false" placeholder="Country,Month,Net revenue&#10;Germany,Jan 26,412000"></textarea></div></div>
+      <div><h2 id="t2H">2. Snowflake</h2>
+        <p class="small">Fill in what you know and the query writes itself. Run it, then paste the result.</p>
+        <div class="grid2" style="gap:0 12px"><div class="fld"><label for="qT">Table</label><input type="text" id="qT" placeholder="analytics.finance.fct_net_revenue"></div><div class="fld"><label for="qV">Amount column</label><input type="text" id="qV" placeholder="net_revenue_usd"></div><div class="fld"><label for="qD">Other columns, by comma</label><input type="text" id="qD" placeholder="country"></div><div class="fld"><label for="qM">Date column</label><input type="text" id="qM" placeholder="order_date"></div></div>
+        <pre id="qS"></pre><div class="row" style="margin:8px 0"><button class="btn" id="qC">Copy query</button><button class="btn" id="qA">Copy as a request for Claude</button></div>
+        <div class="fld"><label for="sTxt" id="sL">Snowflake result</label><textarea id="sTxt" spellcheck="false" placeholder="COUNTRY,MONTH,AMOUNT&#10;Germany,2026-01,412000"></textarea></div></div>
+    </div>
+    <div class="row"><button class="btn pri" id="cmpGo">Compare</button><label for="tol">Ignore differences up to</label><input type="text" id="tol" value="1" inputmode="decimal" style="width:90px"><span id="pair" class="row"></span></div>
+    <div class="err" id="tErr" hidden></div>
+    <p class="small" style="margin-top:12px">The numbers stay in this page. Nothing is saved or sent, and nothing is written to Pigment or the warehouse.</p>
+  </div>
+  <div id="tOut">
+    <div class="card"><div class="fall" id="fall"></div><p class="small" id="proof" style="margin:12px 10px 0"></p></div>
+    <div class="card" id="detW"><div class="det"><div id="detA"></div><div><div class="scroll"><table class="heat" id="heat"></table></div><p class="small" style="margin-top:8px" id="heatN"></p></div></div></div>
+    <p class="small" id="notes" style="margin-top:12px"></p>
+  </div>
+</section>
+
+<section id="connect" hidden>
+  <h1 id="kH"></h1>
+  <p class="lede" id="kL"></p>
+  <div class="card" id="kSteps"></div>
+  <div class="card"><h2>What changes between the two</h2><div class="scroll"><table class="cmp" id="kT"></table></div><p class="small" style="margin-top:12px">From each vendor's documentation, read on 21 Dec 2026. Check before you rely on it, because these pages change often.</p></div>
+</section>
+</main>
+<script src="../engagement/tracer.config.js"></script>
+<script src="../shared/tracer-config.js"></script>
+<script src="../shared/reads.js"></script>
+<script src="../shared/sql-color.js"></script>
+<script src="warehouse-sample.js"></script>
+<script src="warehouse-core.js"></script>
+<script src="tieout-core.js"></script>
+<script src="warehouse-page.js"></script>
+</body>
+</html>

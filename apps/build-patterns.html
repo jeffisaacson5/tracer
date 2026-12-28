@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Build patterns</title>
+<meta name="claude:search" content="Nine common planning problems and how to build them in Pigment, animated on small worked grids: actuals then forecast, rolling balances, headcount from dates, spreading a target, currency, ratios, overrides, timing shifts and sparse grids. Each compares ways to build it, checks the totals and lists the blocks, questions and traps.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Roboto+Mono:wght@400;500&display=swap">
+<style>
+:root{color-scheme:light;
+  --bg:#F0EBE1;--surface:#FBF8F3;--sunk:#E8E1D4;--raise:#FDFBF7;--ink:#1F1E1D;--ink-2:#3D3A35;--muted:#655F55;--faint:#857E72;--line:#DCD4C5;--line-soft:#E9E2D6;
+  --accent:#B04F2B;--accent-ink:#FFFDF9;--accent-soft:#F2DDD0;--accent-deep:#8F3F22;--ok:#2F6B3F;--bad:#A8322B;--bad-bg:#F5DFDD;
+  --shadow:0 1px 2px rgba(31,30,29,.06),0 8px 24px -12px rgba(61,48,32,.20);--ease:cubic-bezier(.4,0,.15,1);
+  --f-body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;--f-mono:"Roboto Mono",ui-monospace,Menlo,monospace}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 var(--f-body);overflow-x:clip;-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}
+h1,h2,h3,p,ul,dl{margin:0;padding:0}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+.page{max-width:1320px;margin:0 auto;padding:22px 20px 48px;display:grid;grid-template-columns:250px minmax(0,1fr);gap:26px}
+nav h1{font-size:20px;letter-spacing:-.01em;margin-bottom:4px}
+nav>p{color:var(--muted);font-size:13px;margin-bottom:14px}
+.list{display:flex;flex-direction:column;gap:2px;list-style:none}
+.list button{width:100%;text-align:left;border:0;background:none;padding:9px 12px;border-radius:6px;border-left:2px solid transparent;cursor:pointer;color:var(--ink-2);min-height:40px}
+.list button:hover{background:var(--sunk)}
+.list button[aria-current=true]{background:var(--surface);border-left-color:var(--accent);font-weight:600;color:var(--ink);box-shadow:var(--shadow)}
+main{display:flex;flex-direction:column;gap:16px}
+.head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:14px 24px;align-items:end}
+.head h2{font-size:clamp(22px,2.4vw,29px);line-height:1.15;letter-spacing:-.015em;max-width:24ch;text-wrap:balance}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--raise)}
+.seg button{border:0;background:none;padding:0 14px;min-height:38px;cursor:pointer;color:var(--ink-2)}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--surface)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow)}
+.fx{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:0}
+.fx pre{margin:0;padding:15px 18px;font:14px/1.75 var(--f-mono);white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink-2)}
+.fx mark{background:var(--accent-soft);color:var(--accent-deep);border-radius:3px;padding:2px 0;box-shadow:0 0 0 2px var(--accent-soft)}
+.try{border-left:1px solid var(--line);padding:12px 16px}
+.try label{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--muted)}
+.try output{font-weight:600;color:var(--ink);font-family:var(--f-mono)}
+.try input{width:100%;height:28px;accent-color:var(--accent);margin:2px 0 0}
+.try p{font-size:12.5px;color:var(--muted);min-height:1.5em}
+.stage{position:relative;padding:20px;display:flex;flex-direction:column;gap:20px;overflow:hidden}
+.row{display:flex;flex-wrap:wrap;gap:20px 28px;justify-content:center}
+.g{position:relative;z-index:1;transition:opacity .5s var(--ease),transform .6s var(--ease),filter .5s;transform-origin:50% 50%;max-width:100%}
+.g.far{opacity:.34;transform:scale(.965)}
+.g.next{opacity:.13;transform:scale(.965)}
+.g h3{font-size:13.5px;font-weight:600;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.g h3 span{font-weight:400;font-size:12px;color:var(--faint)}
+.g .sc{overflow-x:auto;padding:4px 2px 3px}
+.g table{border-collapse:separate;border-spacing:3px}
+.g th{font-weight:500;font-size:12px;color:var(--muted);padding:2px 6px;text-align:right}
+.g tbody th{text-align:left;white-space:nowrap;padding-right:8px;min-width:52px}
+.c{width:53px;height:31px;padding:0;text-align:right;border-radius:4px;background:var(--raise);box-shadow:inset 0 0 0 1px var(--line);transition:background .35s,box-shadow .25s,opacity .3s}
+.g.wide .c{width:92px}
+.c button{all:unset;box-sizing:border-box;width:100%;height:31px;line-height:31px;padding:0 7px;font:500 12.5px/31px var(--f-mono);cursor:pointer;border-radius:4px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.c button:focus-visible{outline:2px solid var(--accent)}
+.c.blank{background:var(--surface);box-shadow:inset 0 0 0 1px var(--line-soft)}
+.c.wait button{opacity:0}
+.c.wait{background:var(--surface);box-shadow:inset 0 0 0 1px var(--line-soft)}
+.c.res{background:#fff}
+.c.bad{background:var(--bad-bg);box-shadow:inset 0 0 0 1px var(--bad)}
+.c.from{background:var(--accent-soft)}
+.c.sel{box-shadow:inset 0 0 0 2px var(--accent)}
+.c.chg{animation:chg 1.3s ease-out}
+@keyframes chg{0%{background:var(--accent-soft);box-shadow:inset 0 0 0 2px var(--accent)}}
+.wires{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.wires path{fill:none;stroke:var(--accent);stroke-width:1.4;opacity:.75}
+.fly{position:absolute;left:0;top:0;z-index:4;pointer-events:none;font:500 12.5px/27px var(--f-mono);text-align:right;padding:0 5px;border-radius:4px;background:var(--surface);box-shadow:0 0 0 1px var(--accent),0 5px 14px -5px rgba(61,48,32,.35);color:var(--accent-deep);will-change:transform}
+.say{border-top:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) 300px}
+.say>div{padding:14px 18px}
+.say h3{font-size:16px;margin-bottom:3px}
+.say p{color:var(--ink-2);max-width:68ch;min-height:4.5em}
+.how{border-left:1px solid var(--line);font-size:13px}
+.how b{display:block;font-size:12.5px;color:var(--muted);font-weight:500}
+.how p{font-family:var(--f-mono);font-size:12.5px;line-height:1.55;min-height:0;overflow-wrap:anywhere}
+.ctl{display:flex;align-items:center;gap:8px;padding:10px 18px;border-top:1px solid var(--line)}
+.btn{border:1px solid var(--line);background:var(--raise);border-radius:8px;min-height:38px;padding:0 14px;cursor:pointer}
+.btn:hover{border-color:var(--faint)}
+.btn:disabled{opacity:.4;cursor:default}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);min-width:76px;font-weight:500}
+.dots{display:flex;flex:1;gap:5px;margin-left:8px}
+.dots button{flex:1;border:0;background:none;padding:14px 0;cursor:pointer}
+.dots i{display:block;height:3px;border-radius:2px;background:var(--line);overflow:hidden}
+.dots i u{display:block;height:100%;background:var(--accent);transform:scaleX(0);transform-origin:0 50%}
+.dots .done u{transform:none}
+.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+.sum>div{padding:13px 18px;border-left:1px solid var(--line)}
+.sum>div:first-child{border-left:0}
+.sum span{display:block;font-size:12.5px;color:var(--muted)}
+.sum b{font:600 21px/1.35 var(--f-body);font-variant-numeric:tabular-nums}
+.sum p{font-size:12.5px;color:var(--ink-2)}
+.sum .ok{color:var(--ok)}.sum .off{color:var(--bad)}
+.notes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.notes .card{padding:15px 18px}
+.notes h3{font-size:14.5px;margin-bottom:8px}
+.notes ul{padding-left:17px;display:grid;gap:5px;color:var(--ink-2)}
+.notes table{width:100%;border-collapse:collapse;font-size:13px}
+.notes td,.notes th{text-align:left;padding:6px 10px 6px 0;border-top:1px solid var(--line-soft);vertical-align:top}
+.notes th{font-weight:500;color:var(--muted);border-top:0;font-size:12.5px}
+.notes dt{font-weight:600}.notes dd{margin:0 0 8px;color:var(--ink-2)}
+.src{font-size:12.5px;color:var(--muted)}.src a{color:var(--accent-deep)}
+@media(max-width:980px){.page{grid-template-columns:minmax(0,1fr);gap:16px}.list{flex-direction:row;overflow-x:auto;padding-bottom:6px}.list li{flex:none}.list button{white-space:nowrap;border-left:0;border-bottom:2px solid transparent}.list button[aria-current=true]{border-bottom-color:var(--accent)}}
+@media(max-width:720px){.page{padding:16px 12px 40px}.fx,.say,.notes{grid-template-columns:minmax(0,1fr)}.try,.how{border-left:0;border-top:1px solid var(--line)}.stage{padding:14px 10px}.row{justify-content:flex-start}.c{width:46px}.g tbody th{min-width:44px;padding-right:4px}.g.wide .c{width:80px}.g table{border-spacing:2px}.c button{padding:0 5px;font-size:11.5px}.sum>div{border-left:0;border-top:1px solid var(--line)}.sum>div:first-child{border-top:0}.dots{display:none}.ctl .btn{flex:1}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="page">
+<nav aria-label="Build patterns"><h1>Build patterns</h1><p>Start from what the user needs. Watch the numbers move, then change one.</p><ul class="list" id="list"></ul></nav>
+<main>
+  <div class="head"><h2 id="need"></h2><div class="seg" id="ways" role="group" aria-label="Ways to build it"></div></div>
+  <section class="card" aria-label="Worked example">
+    <div class="fx"><pre id="f"></pre><div class="try"><label for="p"><span id="pl"></span><output id="pv" for="p"></output></label><input type="range" id="p"><p id="pc" aria-live="polite"></p></div></div>
+    <div class="stage" id="stage" style="border-top:1px solid var(--line)"></div>
+    <div class="say"><div aria-live="polite"><h3 id="st"></h3><p id="ss"></p></div><div class="how"><b id="hn"></b><p id="hw"></p></div></div>
+    <div class="ctl"><button class="btn pri" id="play" type="button">Play</button><button class="btn" id="back" type="button">Back</button><button class="btn" id="next" type="button">Next</button><div class="dots" id="dots"></div></div>
+  </section>
+  <section class="card sum" id="sum" aria-label="Does it add up"></section>
+  <div class="notes" id="notes"></div>
+  <p class="src">Sample names and numbers. Blanks are blanks, not zeros. Formula wording follows Pigment’s help pages for <a href="https://kb.pigment.com/docs/previous-function" target="_blank" rel="noopener">PREVIOUS</a>, <a href="https://kb.pigment.com/docs/cumulate-function" target="_blank" rel="noopener">CUMULATE</a>, <a href="https://kb.pigment.com/docs/prorata-function" target="_blank" rel="noopener">PRORATA</a> and others, checked 21 Dec 2026. Nothing here has been run in a Pigment app. “When to use it” and the traps are Claude’s judgement.</p>
+</main>
+</div>
+<script src="build-patterns-data.js"></script>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id), P = window.PATTERNS, esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let cur = P[0], way = 0, par = {}, i = 0, sc = null, sel = null, timer = 0, token = 0;
+  const fmt = (g, v) => (v == null ? '' : v === true ? 'True' : typeof v !== 'number' ? v : g.pct ? (v * 100).toFixed(1) + '%' : v.toLocaleString('en-US', { minimumFractionDigits: g.d && v % 1 ? g.d : 0, maximumFractionDigits: g.d == null ? (Math.abs(v) >= 1000 ? 0 : 1) : g.d }));
+  const big = (v, s) => (s.pct ? (v * 100).toFixed(1) + '%' : v.toLocaleString('en-US', { maximumFractionDigits: s.d == null ? 1 : s.d }));
+  const formula = () => { const f = cur.ways[way].f; return typeof f === 'function' ? f(par[cur.key]) : f; };
+  const cellEl = (g, r, c) => $('stage').querySelector(`[data-c="${g}|${r}|${c}"]`);
+  const shown = (g, r, c, k = i) => sc.steps.some((s, j) => j <= k && s.fill[g] && s.fill[g](r, c));
+
+  function build() {
+    sc = cur.make(par[cur.key], way); sel = null;
+    $('stage').innerHTML = '<svg class="wires" aria-hidden="true"></svg>' + sc.layout.map((row) => '<div class="row">' + row.map((k) => { const g = sc.grids[k];
+      return `<div class="g${g.wide ? ' wide' : ''}" data-g="${k}"><h3>${esc(g.name)}<span>${esc(g.kind)}</span></h3><div class="sc"><table><thead><tr><td></td>${g.cols.map((c) => `<th scope="col">${esc(c)}</th>`).join('')}</tr></thead><tbody>${g.rows.map((n, r) => `<tr><th scope="row">${esc(n)}</th>${g.v[r].map((v, c) => `<td class="c${v == null ? ' blank' : ''}${g.src ? ' res' : ''}" data-c="${k}|${r}|${c}"><button type="button" aria-label="${esc(g.name + ', ' + (n ? n + ', ' : '') + g.cols[c] + ': ' + (v == null ? 'blank' : fmt(g, v)))}">${esc(fmt(g, v)) || '&nbsp;'}</button></td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`; }).join('') + '</div>').join('');
+  }
+  /* mark the words of the formula this step is about */
+  function drawFormula(marks) {
+    const f = formula(), hit = new Array(f.length).fill(0);
+    marks.forEach((m) => { let k = f.indexOf(m); while (k > -1) { const a = f[k - 1] || ' ', z = f[k + m.length] || ' '; if (!/^\w/.test(m) || !/[\w']/.test(a)) if (!/\w$/.test(m) || !/[\w']/.test(z)) for (let j = 0; j < m.length; j++) hit[k + j] = 1; k = f.indexOf(m, k + 1); } });
+    let h = '', on = 0; for (let k = 0; k < f.length; k++) { if (hit[k] !== on) { h += on ? '</mark>' : '<mark>'; on = hit[k]; } h += esc(f[k]); } $('f').innerHTML = h + (on ? '</mark>' : '');
+  }
+  function paint() {
+    const s = sc.steps[i], seen = new Set(sc.steps.slice(0, i + 1).flatMap((x) => [...x.on, ...Object.keys(x.fill)]));
+    $('stage').querySelectorAll('.g').forEach((el) => { const k = el.dataset.g; el.classList.toggle('far', seen.has(k) && !s.on.includes(k) && !(sel && uses(k))); el.classList.toggle('next', !seen.has(k)); });
+    $('stage').querySelectorAll('.c').forEach((el) => { const [g, r, c] = el.dataset.c.split('|'), G = sc.grids[g], on = shown(g, +r, +c); el.classList.toggle('wait', !on); el.classList.toggle('bad', on && !!G.bad && G.bad(+r, +c)); el.classList.remove('from', 'sel'); });
+    (s.hl || []).forEach((x) => { const e = cellEl(...x); if (e && !sel) e.classList.add('sel'); });
+    $('st').textContent = s.t; $('ss').textContent = s.say; drawFormula(s.mark);
+    $('back').disabled = i === 0; $('next').disabled = i === sc.steps.length - 1;
+    $('dots').innerHTML = sc.steps.map((x, j) => `<button type="button" data-s="${j}" class="${j <= i ? 'done' : ''}" aria-label="Step ${j + 1}: ${esc(x.t)}"><i><u></u></i></button>`).join('');
+    trace();
+  }
+  const uses = (k) => { const [g, r, c] = sel; return g === k || (sc.grids[g].src ? sc.grids[g].src(r, c).some((x) => x[0] === k) : false); };
+  const pos = (el) => { const o = $('stage').getBoundingClientRect(), b = el.getBoundingClientRect(); return { x: b.left - o.left, y: b.top - o.top, w: b.width, h: b.height }; };
+  function trace() {
+    const w = $('stage').querySelector('.wires'); w.innerHTML = '';
+    if (!sel || !shown(...sel)) { const k = Object.keys(sc.grids).filter((x) => sc.grids[x].src).pop(); $('hn').textContent = 'Any cell can explain itself'; $('hw').textContent = shown(k, 0, 0) || i ? 'Click a number to see where it came from.' : 'Press Play, then click a number.'; return; }
+    const [g, r, c] = sel, G = sc.grids[g], el = cellEl(g, r, c); el.classList.add('sel');
+    $('hn').textContent = G.name + ', ' + (G.rows[r] ? G.rows[r] + ', ' : '') + G.cols[c]; $('hw').textContent = G.how ? G.how(r, c) : G.v[r][c] == null ? 'Blank. Nobody entered a value here.' : 'Entered or loaded: ' + fmt(G, G.v[r][c]) + (G.note ? '. ' + G.note : '');
+    const B = pos(el); (G.src ? G.src(r, c) : []).forEach((x) => { const e = cellEl(...x); if (!e) return; e.classList.add('from'); const A = pos(e), x1 = A.x + A.w / 2, up = A.y > B.y + 2, same = Math.abs(A.y - B.y) < 3, y1 = up ? A.y : A.y + A.h, y2 = same ? B.y + B.h : up ? B.y + B.h : B.y, x2 = B.x + B.w / 2, m = same ? 22 : (y2 - y1) / 2;
+      w.insertAdjacentHTML('beforeend', `<path d="M${x1} ${y1}C${x1} ${y1 + m} ${x2} ${same ? y2 + m : y2 - m} ${x2} ${y2}"/>`); });
+  }
+  /* values leave the cells they were read from and settle in the cell they make */
+  function fly() {
+    const my = ++token, s = sc.steps[i], jobs = [], st = $('stage'); let n = 0;
+    Object.keys(s.fill).forEach((g) => { const G = sc.grids[g]; G.v.forEach((row, r) => row.forEach((v, c) => { if (!s.fill[g](r, c) || (i && shown(g, r, c, i - 1))) return; jobs.push([g, r, c, G.src && v != null ? G.src(r, c).filter(([a, b, d]) => sc.grids[a].v[b][d] != null) : []]); })); });
+    jobs.sort((a, b) => a[2] - b[2] || a[1] - b[1]); const gap = s.serial ? 420 : Math.min(130, 1500 / Math.max(1, jobs.length)), T = 720; let end = 0, col = -1, wave = -1;
+    jobs.forEach(([g, r, c, src]) => { const el = cellEl(g, r, c); if (!el) return; if (c !== col) { col = c; wave++; } const d = s.serial ? wave * gap : n++ * gap, B = pos(el);
+      src.slice(-6).forEach((x, j) => { const e = cellEl(...x); if (!e) return; const A = pos(e), chip = document.createElement('span'); chip.className = 'fly'; chip.textContent = fmt(sc.grids[x[0]], sc.grids[x[0]].v[x[1]][x[2]]); chip.style.width = A.w - 4 + 'px'; st.append(chip);
+        const a = chip.animate([{ transform: `translate(${A.x + 2}px,${A.y + 2}px)`, opacity: 0 }, { transform: `translate(${A.x + 2}px,${A.y - 3}px)`, opacity: 1, offset: 0.16 }, { transform: `translate(${B.x + 2 + (B.w - A.w) / 2}px,${B.y + 2}px)`, opacity: 1, offset: 0.86 }, { transform: `translate(${B.x + 2 + (B.w - A.w) / 2}px,${B.y + 2}px) scale(.9)`, opacity: 0 }], { duration: T, delay: d + j * 45, fill: 'both', easing: 'cubic-bezier(.4,0,.15,1)' }); a.onfinish = () => chip.remove(); });
+      const wait = src.length ? d + T * 0.82 : d * 0.6; el.firstChild.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay: wait, fill: 'backwards' }); end = Math.max(end, wait + 260); });
+    return end;
+  }
+  const clear = () => { token++; $('stage').querySelectorAll('.fly').forEach((x) => x.remove()); };
+  const stop = () => { clearTimeout(timer); timer = 0; $('play').textContent = i === sc.steps.length - 1 ? 'Replay' : 'Play'; };
+  const go = (n) => { const fwd = n === i + 1; clear(); sel = null; i = n; paint(); return fwd && !calm() ? fly() : 0; };
+  function auto(first) {
+    if (first && (i === sc.steps.length - 1)) i = -1;
+    let ms; if (i === -1 || first) { clear(); sel = null; i = Math.max(0, i); paint(); ms = i === 0 && !calm() ? fly() : 0; } else ms = go(i + 1);
+    const s = sc.steps[i], hold = Math.max(ms + 900, Math.max(4000, 1400 + (s.t + ' ' + s.say).split(/\s+/).length * 240)), u = $('dots').querySelectorAll('u')[i];
+    if (u && !calm()) u.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: hold });
+    timer = setTimeout(() => { if (i >= sc.steps.length - 1) { timer = 0; stop(); } else auto(); }, hold);
+  }
+  function outcome() {
+    const o = cur.ways.map((w, k) => ({ n: w.n, s: cur.make(par[cur.key], k) })), ok = (c) => Math.abs(c.a - c.b) < 1e-6;
+    $('sum').innerHTML = o.map((x, k) => { const c = x.s.checks[0], y = ok(c); return `<div${k === way ? ' aria-current="true"' : ''}><span>${esc(x.n)}${k === way ? ', shown above' : ''}</span><b>${big(x.s.total, x.s)}</b><p>${esc(x.s.out)}</p><p class="${y ? 'ok' : 'off'}">${y ? '✓ ' + esc(c.l) : '✗ Off by ' + big(Math.abs(c.a - c.b), { d: x.s.checks[0].d }) + '. Check: ' + esc(c.l)}</p><p>${esc(c.parts)}</p>${x.s.extra ? `<p>${esc(x.s.extra)}</p>` : ''}</div>`; }).join('');
+  }
+  function brief() {
+    const f = formula(), c = sc.checks[0];
+    return ['# ' + cur.need, '', 'Approach: ' + cur.ways[way].n, '', 'Main formula:', f, '', 'Blocks:', ...cur.blocks.map((b) => '- ' + b[0] + ' (' + b[1] + '; ' + b[2] + '; from: ' + b[3] + ')'), '', 'Build a check: ' + c.l + '. It should differ by 0.', '', 'Ask before building:', ...cur.ask.map((x) => '- ' + x), '', 'Avoid: ' + cur.trap, '', 'Sample names. Match them to the blocks in our app, validate each formula, and show me the plan before you write anything.'].join('\n');
+  }
+  function notes() {
+    $('notes').innerHTML = `<div class="card"><h3>When to use which</h3><dl>${cur.pick.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('')}</dl></div>
+      <div class="card"><h3>Ask before you build</h3><ul>${cur.ask.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
+      <div class="card"><h3>Blocks to create</h3><table><tr><th>Block</th><th>Type</th><th>Dimensions or properties</th><th>Comes from</th></tr>${cur.blocks.map((b) => `<tr>${b.map((x) => `<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</table></div>
+      <div class="card"><h3>The trap</h3><p style="margin-bottom:14px">${esc(cur.trap)}</p><button class="btn" type="button" id="copy">Copy as a build brief</button> <span id="cp" role="status" class="src"></span></div>`;
+    $('copy').onclick = async () => { const t = brief(); let ok = false; try { await navigator.clipboard.writeText(t); ok = true; } catch (e) { const a = document.createElement('textarea'); a.value = t; document.body.append(a); a.select(); try { ok = document.execCommand('copy'); } catch (x) {} a.remove(); } $('cp').textContent = ok ? 'Copied. Paste it into Claude Code.' : 'Your browser blocked copying.'; };
+  }
+  function open(key, w) {
+    stopSoft(); cur = P.find((p) => p.key === key) || P[0]; way = Math.min(w || 0, cur.ways.length - 1); i = 0; const q = cur.param; if (par[cur.key] == null) par[cur.key] = q.def;
+    $('need').textContent = cur.need; $('pl').textContent = q.label; const r = $('p'); r.min = q.min; r.max = q.max; r.step = q.step || 1; r.value = par[cur.key]; $('pv').textContent = q.show(par[cur.key]); $('pc').textContent = 'Move it and see what changes.';
+    $('ways').innerHTML = cur.ways.map((x, k) => `<button type="button" data-w="${k}" aria-pressed="${k === way}">${esc(x.n)}</button>`).join('');
+    $('list').querySelectorAll('button').forEach((b) => b.setAttribute('aria-current', b.dataset.k === cur.key));
+    build(); paint(); outcome(); notes(); $('play').textContent = 'Play'; try { history.replaceState(null, '', '#' + cur.key); } catch (e) {}
+  }
+  const stopSoft = () => { clearTimeout(timer); timer = 0; if (sc) clear(); };
+  $('list').innerHTML = P.map((p) => `<li><button type="button" data-k="${p.key}" title="${esc(p.need)}">${esc(p.short)}</button></li>`).join('');
+  $('list').onclick = (e) => { const b = e.target.closest('button'); if (b) open(b.dataset.k); };
+  $('ways').onclick = (e) => { const b = e.target.closest('button'); if (b) { const end = i > 0 && i === sc.steps.length - 1; open(cur.key, +b.dataset.w); if (end) { i = sc.steps.length - 1; paint(); stop(); } } };
+  $('play').onclick = () => { if (timer) { stop(); return; } $('play').textContent = 'Pause'; auto(true); };
+  $('next').onclick = () => { clearTimeout(timer); timer = 0; go(i + 1); stop(); };
+  $('back').onclick = () => { clearTimeout(timer); timer = 0; go(i - 1); stop(); };
+  $('dots').onclick = (e) => { const b = e.target.closest('button'); if (b) { clearTimeout(timer); timer = 0; go(+b.dataset.s); stop(); } };
+  $('stage').onclick = (e) => { const c = e.target.closest('.c'); if (timer) stop(); if (!c || c.classList.contains('wait')) { sel = null; paint(); return; } const [g, r, k] = c.dataset.c.split('|'); sel = sel && sel.join('|') === c.dataset.c ? null : [g, +r, +k]; clear(); paint(); };
+  $('p').oninput = (e) => {
+    const old = sc, keep = sel; clearTimeout(timer); timer = 0; clear(); par[cur.key] = +e.target.value; $('pv').textContent = cur.param.show(par[cur.key]); build(); i = sc.steps.length - 1; sel = keep && sc.grids[keep[0]] ? keep : null; paint(); stop(); outcome();
+    let n = 0, m = 0; for (const [k, g] of Object.entries(sc.grids)) g.v.forEach((row, r) => row.forEach((v, c) => { if (!g.src) return; m++; const o = old.grids[k] && old.grids[k].v[r] ? old.grids[k].v[r][c] : undefined; if (o !== v) { n++; const el = cellEl(k, r, c); if (el) el.classList.add('chg'); } }));
+    $('pc').textContent = n ? n + ' of ' + m + ' calculated cells changed.' : 'No calculated cell changed.';
+  };
+  let rq = 0; new ResizeObserver(() => { cancelAnimationFrame(rq); rq = requestAnimationFrame(() => sc && trace()); }).observe($('stage'));
+  addEventListener('hashchange', () => { const k = location.hash.slice(1); if (k !== cur.key && P.some((p) => p.key === k)) open(k); });
+  window.buildPatterns = { open, keys: P.map((p) => p.key) };
+  open(location.hash.slice(1));
+})();
+</script>
+</body>
+</html>

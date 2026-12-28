@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Model performance</title>
+<meta name="claude:search" content="A scorecard for a Pigment planning model. It scores structure, formulas, performance and access rights out of 100, then lists the fixes in priority order with the blocks each one touches and a prompt to start it. Runs on a built-in sample model or, read only, on your own model through your Pigment connector. Traces every board number back to where it enters the model, and exports a one-page handover pack for the client team. Also called model health check, model audit or model X-ray.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Roboto+Mono:wght@400;500&display=swap">
+<style>
+/* Tracer cream tokens (see index.html :root). One rust accent; green/amber/red only for score states. */
+:root{color-scheme:light;
+  --bg:#F0EBE1;--surface:#FBF8F3;--sunk:#E8E1D4;--raise:#FDFBF7;
+  --ink:#1F1E1D;--ink-2:#3D3A35;--muted:#655F55;--faint:#857E72;
+  --line:#DCD4C5;--line-soft:#E9E2D6;
+  --accent:#B04F2B;--accent-ink:#FFFDF9;--accent-soft:#F2DDD0;--accent-deep:#8F3F22;
+  --ok:#2F6B3F;--ok-bg:#DFEBDA;--warn:#8A5600;--warn-bg:#F4E7CC;--bad:#A8322B;--bad-bg:#F5DFDD;
+  --f-body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;--f-mono:"Roboto Mono",ui-monospace,Menlo,monospace}
+:root[data-theme=dark]{color-scheme:dark;
+  --bg:#1F1E1D;--surface:#262624;--sunk:#30302E;--raise:#2A2927;
+  --ink:#FAF9F5;--ink-2:#E5E3DA;--muted:#B5B3A9;--faint:#8A887F;
+  --line:rgba(250,249,245,.12);--line-soft:rgba(250,249,245,.07);
+  --accent:#D97757;--accent-ink:#1F1E1D;--accent-soft:rgba(217,119,87,.18);--accent-deep:#EBA487;
+  --ok:#8FC6A0;--ok-bg:rgba(143,198,160,.14);--warn:#E5B567;--warn-bg:rgba(229,181,103,.14);--bad:#E58F86;--bad-bg:rgba(229,143,134,.14)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 var(--f-body);overflow-x:clip;-webkit-font-smoothing:antialiased}
+button,select{font:inherit;color:inherit}
+code,.mono{font-family:var(--f-mono);font-size:12.5px}
+code{overflow-wrap:anywhere}
+pre{overflow-x:auto}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+
+/* top band: the verdict */
+.top{background:var(--surface);border-bottom:1px solid var(--line)}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:14px 0 0}
+.src{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--raise)}
+.src button{border:0;background:none;padding:9px 14px;min-height:40px;cursor:pointer;color:var(--ink-2)}
+.src button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
+.bar select{min-height:40px;border:1px solid var(--line);border-radius:9px;background:var(--raise);padding:0 10px;font-size:15px;max-width:100%}
+.bar .note{font-size:13px;color:var(--muted)}
+.btn{border:1px solid var(--line);background:var(--raise);border-radius:9px;padding:8px 13px;min-height:40px;cursor:pointer}
+.btn:hover{border-color:var(--accent)}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:28px;align-items:center;padding:22px 0 26px}
+.kicker{font-size:13px;color:var(--muted);margin:0 0 6px}
+h1{font-size:clamp(26px,3.6vw,40px);line-height:1.08;margin:0 0 12px;font-weight:700;letter-spacing:-.01em}
+.lede{font-size:16px;color:var(--ink-2);margin:0;max-width:60ch}
+.overall{display:flex;align-items:baseline;gap:10px;margin-top:16px}
+.overall b{font-size:64px;line-height:1;font-weight:700;color:var(--accent)}
+.overall span{color:var(--muted);font-size:15px}
+.pillars{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:end}
+.pl{background:var(--raise);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px;cursor:pointer;text-align:left}
+.pl:hover{border-color:var(--accent)}
+.pl .tube{height:150px;background:var(--sunk);border-radius:8px;position:relative;overflow:hidden}
+.pl .fill{position:absolute;left:0;right:0;bottom:0;border-radius:8px 8px 0 0;transition:height .6s cubic-bezier(.2,.7,.2,1)}
+.pl .num{font-size:30px;font-weight:700;line-height:1}
+.pl .nm{font-weight:600}
+.pl .vd{font-size:13px;color:var(--muted);line-height:1.35;min-height:2.7em}
+.good{color:var(--ok)}.fair{color:var(--warn)}.poor{color:var(--bad)}
+.f-good{background:var(--ok)}.f-fair{background:#C9971A}.f-poor{background:var(--bad)}
+.f-na{background:var(--line)}
+@media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr)}.pillars{grid-template-columns:repeat(2,minmax(0,1fr))}.pl .tube{height:70px}}
+
+/* fixes */
+main{padding:26px 0 40px}
+h2{font-size:22px;line-height:1.2;margin:0 0 4px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.filters{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px;min-height:36px;cursor:pointer;font-size:13.5px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+ol.fixes{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.fx{background:var(--surface);border:1px solid var(--line);border-radius:12px}
+.fx>summary{list-style:none;display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:start;padding:14px 16px;cursor:pointer}
+.fx>summary::-webkit-details-marker{display:none}
+.rk{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:700;background:var(--sunk)}
+.fx.top3 .rk{background:var(--accent);color:var(--accent-ink)}
+.fx h3{margin:0 0 3px;font-size:16px;line-height:1.3}
+.fx .why{margin:0;color:var(--ink-2);font-size:14px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.tg{font-size:12px;border-radius:6px;padding:2px 8px;background:var(--sunk);color:var(--ink-2);white-space:nowrap}
+.tg.h{background:var(--bad-bg);color:var(--bad)}.tg.m{background:var(--warn-bg);color:var(--warn)}.tg.l{background:var(--ok-bg);color:var(--ok)}
+.fx .body{padding:0 16px 16px 72px;display:grid;gap:12px}
+.fx .body h4{margin:0 0 4px;font-size:13px;color:var(--muted);font-weight:600}
+.fx .body ol,.fx .body ul{margin:0;padding-left:20px}
+.blocks{display:flex;flex-wrap:wrap;gap:6px}
+.blocks code{background:var(--raise);border:1px solid var(--line-soft);border-radius:6px;padding:2px 7px}
+.prompt{background:var(--raise);border:1px solid var(--line);border-radius:9px;padding:10px 12px;font-family:var(--f-mono);font-size:12.5px;white-space:pre-wrap;margin:0}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.how{font-size:12.5px;color:var(--faint)}
+@media(max-width:600px){.fx>summary{grid-template-columns:36px minmax(0,1fr)}.tags{grid-column:2;justify-content:flex-start}.fx .body{padding:0 14px 14px}}
+.empty{padding:22px;border:1px dashed var(--line);border-radius:12px;color:var(--muted);background:var(--surface)}
+
+/* checks table */
+.checks{margin-top:30px}
+.checks details{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:4px 16px}
+.checks summary{cursor:pointer;padding:12px 0;font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px 6px;border-top:1px solid var(--line-soft);vertical-align:top}
+th{font-weight:600;color:var(--muted);font-size:13px}
+td.sc{font-weight:700;white-space:nowrap}
+.status{padding:14px 0 0;color:var(--muted);font-size:13.5px}
+.status.err{color:var(--bad)}
+.foot{color:var(--faint);font-size:13px;border-top:1px solid var(--line);padding:14px 0 30px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--muted)}}
+@media(prefers-reduced-motion:reduce){.pl .fill{transition:none}}
+/* where every number comes from */
+.trace{margin-top:30px}
+.ent{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+.ent span{font-size:13px;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:4px 9px}
+.ent span b{font-weight:600}
+.tr-o{background:var(--surface);border:1px solid var(--line);border-radius:12px;margin:0 0 10px}
+.tr-o>summary{cursor:pointer;padding:12px 16px;list-style:none}
+.tr-o>summary::-webkit-details-marker{display:none}
+.tr-o>summary h3{margin:0 0 2px;font-size:16px}
+.tr-o>summary p{margin:0;font-size:13.5px;color:var(--muted)}
+.tree{list-style:none;margin:0;padding:0 16px 14px 16px}
+.tree ul{list-style:none;margin:4px 0 0 8px;padding-left:14px;border-left:2px solid var(--line-soft)}
+.tree li{margin:6px 0}
+.tree .k{font-size:12px;color:var(--muted);margin-left:6px}
+.tree .nt{display:block;font-size:13px;color:var(--ink-2)}
+.tree code.f{display:block;font-size:12px;color:var(--muted);white-space:pre-wrap;margin-top:2px}
+.tree .sr{color:var(--accent-deep);font-weight:600}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+/* handover pack dialog */
+.pk-ov{position:fixed;inset:0;z-index:60;background:rgba(20,16,10,.5);display:flex;justify-content:center;padding:16px}
+.pk-box{background:#fff;color:#1F1E1D;border-radius:14px;width:min(1040px,100%);display:flex;flex-direction:column;overflow:hidden}
+.pk-bar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:12px 16px;border-bottom:1px solid #E3DCCF;background:#FBF8F3}
+.pk-bar h2{margin:0;font-size:17px;color:#1F1E1D}
+.pk-bar .btn{background:#fff;color:#1F1E1D;border-color:#DCD4C5;min-height:40px}
+.pk-bar .btn.primary{background:#B04F2B;color:#fff;border-color:#B04F2B}
+.pk-acts{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto;align-items:center}
+.pk-x{border:0;background:none;font-size:24px;line-height:1;padding:4px 10px;cursor:pointer;color:#1F1E1D;min-height:40px}
+.pk-in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:8px 12px;padding:10px 16px;border-bottom:1px solid #E3DCCF;background:#FBF8F3}
+.pk-in label{font-size:13px;color:#655F55;display:flex;flex-direction:column;gap:3px}
+.pk-in input,.pk-in textarea{font:16px/1.4 var(--f-body);border:1px solid #DCD4C5;border-radius:8px;padding:7px 9px;background:#fff;color:#1F1E1D}
+.pk-in textarea{min-height:40px;resize:vertical}
+.pk-msg{font-size:13px;color:#655F55}
+.pk-scroll{overflow:auto;padding:22px 24px 40px}
+@media(max-width:600px){.pk-msg{display:none}.pk-in{grid-template-columns:minmax(0,1fr)}.pk-scroll{padding:16px 14px 30px}}
+
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="bar">
+      <div class="src" role="group" aria-label="Model">
+        <button type="button" id="srcSample" aria-pressed="true">Sample model</button>
+        <button type="button" id="srcLive" aria-pressed="false">Your model</button>
+      </div>
+      <select id="appPick" hidden aria-label="Pigment application"></select>
+      <button type="button" class="btn" id="runLive" hidden>Score it</button>
+      <span class="note" id="srcNote">Read only. Nothing is written to Pigment.</span>
+      <button type="button" class="btn primary" id="pkOpen" style="margin-left:auto">Handover pack</button>
+    </div>
+    <div class="status" id="status" hidden></div>
+    <section class="hero">
+      <div>
+        <p class="kicker" id="kicker">Lumina sample model</p>
+        <h1 id="headline">Scoring the model…</h1>
+        <p class="lede" id="lede"></p>
+        <div class="overall"><b id="overall">–</b><span>of 100 overall</span></div>
+      </div>
+      <div class="pillars" id="pillars"></div>
+    </section>
+  </div>
+</header>
+<main class="wrap">
+  <h2>Fixes, most valuable first</h2>
+  <p class="sub">Ranked by impact × how far the model is from passing ÷ effort. Open one to see why it matters, the blocks it touches, the steps, and a prompt to start it with Claude or Pigment AI.</p>
+  <div class="filters" id="filters"></div>
+  <ol class="fixes" id="fixes"></ol>
+  <section class="trace" id="trace">
+    <h2>Where every number comes from</h2>
+    <p class="sub" id="trSub">Each number on a board, traced back through its formulas to where it enters the model.</p>
+    <div class="ent" id="trEnt"></div>
+    <div id="trList"></div>
+  </section>
+  <section class="checks">
+    <details>
+      <summary>How each score is worked out</summary>
+      <p class="sub">Each pillar is the impact-weighted average of its checks. <b>Computed</b> checks count what Pigment reports. <b>Judgement</b> checks apply a modeling rule of thumb to those counts; treat them as a reviewer's opinion. A check with no data (for example, no calculation runs recorded) is left out of its pillar.</p>
+      <table class="stack"><thead><tr><th>Pillar</th><th>Check</th><th>Kind</th><th>Result</th><th>Score</th></tr></thead><tbody id="checkRows"></tbody></table>
+    </details>
+  </section>
+</main>
+<footer class="wrap foot" id="foot"></footer>
+
+<div class="pk-ov" id="pkOv" hidden role="dialog" aria-modal="true" aria-labelledby="pkH"><div class="pk-box">
+  <div class="pk-bar"><h2 id="pkH">Handover pack</h2><span class="pk-msg" id="pkMsg">One page for the client team: the verdict, where every number comes from, and the fixes in order.</span>
+    <span class="pk-acts"><button type="button" class="btn primary" data-pk-dl="html">Download page</button><button type="button" class="btn" data-pk-dl="md">Download Markdown</button><button type="button" class="btn" data-pk-copy>Copy Markdown</button><button type="button" class="pk-x" data-pk-close aria-label="Close">×</button></span></div>
+  <div class="pk-in"><label>Prepared for<input id="pkFor" placeholder="Client team or engagement" autocomplete="off"></label><label>Handover notes<textarea id="pkNotes" rows="1" placeholder="Anything the team should know first"></textarea></label></div>
+  <div class="pk-scroll"><div class="pk-doc" id="pkDoc"></div></div>
+</div></div>
+
+<script src="../engagement/tracer.config.js"></script>
+<script src="../shared/tracer-config.js"></script>
+<script src="../shared/reads.js"></script>
+<script>TracerConfig.script('modelPerformance')</script>
+<script src="model-performance-motion.js"></script>
+<script>
+{
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const PILLARS = [['structure', 'Structure'], ['formulas', 'Formulas'], ['performance', 'Performance'], ['access', 'Access rights']];
+const IMP = { H: 3, M: 2, L: 1 }, IMPN = { H: 'High impact', M: 'Medium impact', L: 'Low impact' };
+const EFF = { S: 1, M: 0.75, L: 0.5 }, EFFN = { S: 'Quick fix', M: 'Half a day', L: 'Bigger job' };
+const band = (s) => (s == null ? 'na' : s >= 85 ? 'good' : s >= 70 ? 'fair' : 'poor');
+const pct = (n, d) => (d ? Math.round((100 * n) / d) : 0);
+const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many || one + 's');
+const clamp = (x) => Math.max(0, Math.min(1, x));
+const listNames = (a, k) => a.slice(0, k || 4).map((m) => '‘' + m.name + '’').join(', ') + (a.length > (k || 4) ? ' and ' + (a.length - (k || 4)) + ' more' : '');
+
+/* ---------- formula helpers ---------- */
+const stripComments = (f) => String(f || '').replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, ' ');
+const unquote = (f) => f.replace(/'[^']*'/g, 'Q').replace(/"[^"]*"/g, 'S');
+function topLevelDivide(f) {
+  const s = unquote(stripComments(f)); let d = 0;
+  for (const ch of s) { if (ch === '(' || ch === '[') d++; else if (ch === ')' || ch === ']') d--; else if (ch === '/' && d === 0) return true; }
+  return false;
+}
+function ifDepth(f) {
+  const s = unquote(stripComments(f)).toUpperCase(); let d = 0, max = 0, stack = [];
+  for (let i = 0; i < s.length; i++) {
+    if (s[i] === '(') { const isIf = /\bIF$/.test(s.slice(Math.max(0, i - 3), i)); stack.push(isIf); if (isIf) { d++; max = Math.max(max, d); } }
+    else if (s[i] === ')') { if (stack.pop()) d--; }
+  }
+  return max;
+}
+const literals = (f) => (unquote(stripComments(f)).match(/(?<![\w.])\d+(\.\d+)?(?![\w.])/g) || []).filter((n) => !['0', '1', '100', '12'].includes(n));
+const isAggCopy = (f) => /^\s*'[^']+'\s*(\[(REMOVE|BY) [A-Z]+:[^\]]*\])+\s*$/.test(stripComments(f).trim());
+const ratioName = /\b(pct|percent|ratio|rate|share|margin|mix|yield|%)\b/i;
+
+/* ---------- the checks ---------- */
+function score(model) {
+  const all = model.metrics;
+  const calc = all.filter((m) => m.input !== 'ManualInput' && m.formula);
+  const out = [];
+  const add = (c) => out.push(c);
+
+  /* STRUCTURE */
+  { const miss = all.filter((m) => !m.desc);
+    add({ id: 'desc', p: 'structure', kind: 'Computed', imp: 'M', eff: 'M', title: 'Describe every metric', score: 1 - miss.length / Math.max(1, all.length),
+      result: (all.length - miss.length) + ' of ' + all.length + ' metrics have a description',
+      why: plural(miss.length, 'metric has', 'metrics have') + ' no description, so the next modeler (and Pigment AI) has to read the formula to learn what it means.',
+      blocks: miss, steps: ['Add one plain sentence per metric: what it measures, its unit, and any rule for adding it up.', 'Start with metrics shown on boards, then the ones other metrics depend on.'],
+      prompt: 'Write a one-sentence description for each of these Pigment metrics, saying what it measures, its unit, and how it should be totalled: ' }); }
+  { const counts = {}; all.forEach((m) => { const p = m.name.split(/\s+/)[0]; if (/^[A-Z]{2,5}$/.test(p)) counts[p] = (counts[p] || 0) + 1; });
+    const pre = Object.keys(counts).filter((p) => counts[p] >= 3).sort((a, b) => counts[b] - counts[a]);
+    const off = pre.length ? all.filter((m) => !pre.includes(m.name.split(/\s+/)[0]) && m.folder !== '/Security') : [];
+    const s = pre.length ? 1 - off.length / Math.max(1, all.length) : 0.6;
+    add({ id: 'naming', p: 'structure', kind: 'Judgement', imp: 'L', eff: 'S', title: pre.length ? 'Put every metric on the naming convention' : 'Adopt a naming convention', score: s,
+      result: pre.length ? 'Prefixes in use: ' + pre.join(', ') + '. ' + plural(off.length, 'metric', 'metrics') + ' outside them' : 'No shared prefix found',
+      why: pre.length ? plural(off.length, 'metric does', 'metrics do') + ' not use the model\'s prefixes (' + pre.join(', ') + '), so they are harder to find and to place in the flow.' : 'Metric names share no prefix, so readers cannot tell inputs, actuals, plan and settings apart at a glance.',
+      blocks: off, steps: pre.length ? ['Rename each one with the prefix of the stage it belongs to.', 'Renaming in Pigment updates formulas that reference the block; check boards and frames that call it by name.'] : ['Pick short stage prefixes (for example ACT, BUD, SET) and rename metrics to match.'],
+      prompt: 'Suggest a prefixed name (using ' + (pre.join(', ') || 'stage prefixes') + ') for each of these Pigment metrics, keeping the rest of the name: ' }); }
+  { const by = {}; all.forEach((m) => { by[m.folder || '/'] = (by[m.folder || '/'] || []).concat(m); });
+    const big = Object.keys(by).sort((a, b) => by[b].length - by[a].length)[0];
+    const share = by[big].length / Math.max(1, all.length);
+    add({ id: 'folders', p: 'structure', kind: 'Judgement', imp: 'M', eff: 'M', title: 'Split the largest folder by stage', score: clamp(1 - Math.max(0, share - 0.5) / 0.6),
+      result: by[big].length + ' of ' + all.length + ' metrics (' + Math.round(share * 100) + '%) sit in ' + big,
+      why: Math.round(share * 100) + '% of metrics sit in one folder, ' + big + ', so the model reads as one long list instead of a flow from data to output.',
+      blocks: share > 0.5 ? by[big] : [], steps: ['Create subfolders that follow the flow, for example Actuals, Budget, Variance and FX.', 'Move each metric into the stage it feeds. Moving does not change formulas or boards.'],
+      prompt: 'Group these Pigment metrics into 3 to 6 subfolders that follow the data flow, and say which metric goes where: ' }); }
+  { const text = calc.map((m) => stripComments(m.formula)).join('\n');
+    const used = (m) => text.includes("'" + m.name + "'") || (!/\s/.test(m.name) && new RegExp('(^|[^\\w.])' + m.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\w])').test(text));
+    const dead = calc.filter((m) => !m.onBoard && !used(m));
+    add({ id: 'orphans', p: 'structure', kind: 'Computed', imp: 'L', eff: 'S', title: 'Review metrics nothing uses', score: 1 - dead.length / Math.max(1, calc.length) * 1.5,
+      result: plural(dead.length, 'calculated metric is', 'calculated metrics are') + ' on no board and in no other formula',
+      why: plural(dead.length, 'calculated metric is', 'calculated metrics are') + ' on no board and feed no other formula. Each still recalculates. Some may serve a frame or a view, which this check cannot see.',
+      blocks: dead, steps: ['Open each one in Pigment and check its dependencies (frames, views, imports).', 'Delete the ones nothing needs, or put them on the board they were built for.'],
+      prompt: 'For each of these Pigment metrics, list what depends on it (boards, views, frames, other metrics) and recommend keep, show on a board, or delete: ' }); }
+
+  /* FORMULAS */
+  { const bad = all.filter((m) => m.inError);
+    add({ id: 'errors', p: 'formulas', kind: 'Computed', imp: 'H', eff: 'S', title: 'Fix formulas in error', score: bad.length || model.issues.length ? clamp(1 - (bad.length + model.issues.length) / 5) : 1,
+      result: plural(bad.length, 'formula', 'formulas') + ' in error, ' + plural(model.issues.length, 'open issue', 'open issues'),
+      why: plural(bad.length, 'formula is', 'formulas are') + ' in error and Pigment lists ' + plural(model.issues.length, 'issue', 'issues') + '. Anything downstream shows blanks or stale numbers.',
+      blocks: bad.concat(model.issues.map((i) => ({ name: i }))), steps: ['Open each block and read the error under its formula.', 'Fix the most upstream one first: downstream errors often clear on their own.'],
+      prompt: 'These Pigment blocks have formula errors or open issues. Explain the likely cause of each and the corrected formula: ' }); }
+  { const ratios = calc.filter((m) => topLevelDivide(m.formula) && (m.pct || ratioName.test(m.name)));
+    const wrong = ratios.filter((m) => /^(Sum|Avg|Average)$/i.test(m.aggT || '') || /^(Sum|Avg|Average)$/i.test(m.aggO || ''));
+    add({ id: 'ratios', p: 'formulas', kind: 'Computed', imp: 'H', eff: 'S', title: 'Stop ratio totals from adding or averaging', score: ratios.length ? 1 - wrong.length / ratios.length : 1,
+      result: wrong.length + ' of ' + ratios.length + ' ratio metrics total with Sum or Avg',
+      why: plural(wrong.length, 'ratio metric totals', 'ratio metrics total') + ' with Sum or Avg. A total of percentages is wrong unless it is recomputed as numerator ÷ denominator, so board totals mislead.',
+      blocks: wrong.map((m) => ({ name: m.name, note: 'time: ' + (m.aggT || '–') + ', other: ' + (m.aggO || '–') })),
+      steps: ['Set each metric\'s default aggregation to a ratio of its two parts (Pigment\'s Ratio advanced aggregator) so totals are recomputed, not averaged.', 'Or keep it out of totals: set the aggregator to Blank and show the ratio as a view calculation.', 'Check a total against numerator ÷ denominator on a board.'],
+      prompt: 'These Pigment ratio metrics total with Sum or Avg. For each, name the numerator and denominator metrics and give the aggregation settings so totals equal numerator ÷ denominator: ' }); }
+  { const lc = all.filter((m) => /(\bLC\b|local currency)/i.test(m.name + ' ' + (m.descText || '')) && m.dims.some((d) => /country|entity|company|currency/i.test(d)));
+    const sum = lc.filter((m) => /^Sum$/i.test(m.aggO || ''));
+    add({ id: 'currency', p: 'formulas', kind: 'Computed', imp: 'H', eff: 'S', title: 'Stop local currencies adding across countries', score: lc.length ? 1 - sum.length / lc.length : 1,
+      result: sum.length + ' of ' + lc.length + ' local-currency metrics sum across countries',
+      why: plural(sum.length, 'local-currency metric adds', 'local-currency metrics add') + ' up across countries, so any total above one country mixes currencies into a number that means nothing.',
+      blocks: sum, steps: ['Set the non-time aggregator to Blank on each, as the model already does on its by-country version.', 'Report cross-country totals from the USD metrics instead.'],
+      prompt: 'These Pigment metrics are in local currency but sum across countries. Give the aggregator settings that stop cross-currency totals, and the USD metric to use for totals: ' }); }
+  { const lit = calc.filter((m) => literals(m.formula).length);
+    add({ id: 'literals', p: 'formulas', kind: 'Judgement', imp: 'M', eff: 'S', title: 'Move hard-coded numbers into settings', score: 1 - lit.length / Math.max(1, calc.length) * 3,
+      result: plural(lit.length, 'formula holds', 'formulas hold') + ' a typed-in number',
+      why: plural(lit.length, 'formula has', 'formulas have') + ' a number typed into it. When that rate or threshold changes, someone has to find and edit the formula.',
+      blocks: lit.map((m) => ({ name: m.name, note: literals(m.formula).slice(0, 3).join(', ') })), steps: ['Create a settings metric for each number and reference it.', 'Keep settings in the Settings folder with a description.'],
+      prompt: 'Rewrite these Pigment formulas so each typed-in number comes from a named settings metric: ' }); }
+  { const hard = calc.filter((m) => ifDepth(m.formula) > 2 || (stripComments(m.formula).length > 280 && !/\/\//.test(m.formula)));
+    add({ id: 'readable', p: 'formulas', kind: 'Judgement', imp: 'L', eff: 'M', title: 'Simplify hard-to-read formulas', score: 1 - hard.length / Math.max(1, calc.length) * 3,
+      result: plural(hard.length, 'formula', 'formulas') + ' with deep IF nesting or long and uncommented',
+      why: plural(hard.length, 'formula nests', 'formulas nest') + ' IFs three deep or runs long with no comment. These are where review mistakes hide.',
+      blocks: hard, steps: ['Split each into named helper metrics, one idea per metric.', 'Add a // comment that says the rule in words.'],
+      prompt: 'Break each of these Pigment formulas into smaller named metrics and add a one-line comment to each: ' }); }
+  { const ov = all.filter((m) => m.override || m.input === 'FormulaWithManualInput');
+    add({ id: 'overrides', p: 'formulas', kind: 'Computed', imp: 'M', eff: 'M', title: 'Review formulas that people can overwrite', score: 1 - ov.length / Math.max(1, calc.length) * 3,
+      result: plural(ov.length, 'metric', 'metrics') + ' mix a formula with typed-in values',
+      why: plural(ov.length, 'metric lets', 'metrics let') + ' people type over the formula. Overwritten cells stop following the logic and are hard to spot later.',
+      blocks: ov, steps: ['Move the typed-in part into its own input metric and add it in the formula.', 'If overrides must stay, show them on a board so they are reviewed.'],
+      prompt: 'For each of these Pigment metrics that allow manual overrides, propose a separate input metric and the new formula: ' }); }
+
+  /* PERFORMANCE */
+  { const cards = all.filter((m) => m.card != null);
+    const peak = cards.reduce((a, m) => (m.card > (a ? a.card : -1) ? m : a), null);
+    const c = peak ? peak.card : null;
+    const s = c == null ? null : c < 1e6 ? 1 : c < 1e7 ? 0.85 : c < 5e7 ? 0.6 : c < 2e8 ? 0.35 : 0.1;
+    const heavy = cards.filter((m) => m.card >= Math.max(1e7, (c || 0) * 0.5)).sort((a, b) => b.card - a.card);
+    add({ id: 'cardinality', p: 'performance', kind: 'Computed', imp: 'H', eff: 'L', title: 'Shrink the biggest blocks', score: s,
+      result: c == null ? 'No cardinality data' : 'Largest block: ' + peak.name + ', ' + c.toLocaleString() + ' cells',
+      why: c == null ? '' : 'The largest block holds ' + c.toLocaleString() + ' cells. Past about ten million, every change that touches it recalculates slowly.',
+      blocks: heavy.map((m) => ({ name: m.name, note: m.card.toLocaleString() + ' cells' })), steps: ['Drop dimensions the block does not need (often a version or a detailed list).', 'Use subsets or a coarser time grain for plan data.', 'Filter early: apply FILTER before BY or ADD.'],
+      prompt: 'These Pigment metrics are the largest in the model. For each, suggest which dimension to drop or coarsen and the formula change: ' }); }
+  { const t = model.timed || [];
+    const slow = t.filter((b) => b.avgMs >= 2000).sort((a, b) => b.sumMs - a.sumMs);
+    const s = !model.timedChecked ? null : t.length === 0 ? null : clamp(1 - slow.length / Math.max(3, t.length));
+    add({ id: 'slow', p: 'performance', kind: 'Computed', imp: 'H', eff: 'M', title: 'Speed up the slowest calculations', score: s,
+      result: !model.timedChecked ? 'Not checked' : t.length === 0 ? 'No calculation runs recorded in the last 30 days' : plural(slow.length, 'block averages', 'blocks average') + ' 2 seconds or more per run',
+      why: plural(slow.length, 'block takes', 'blocks take') + ' two seconds or more per run on average; these set how long people wait after an input.',
+      blocks: slow.map((b) => ({ name: b.name, note: (b.avgMs / 1000).toFixed(1) + ' s avg, ' + b.count + ' runs' })), steps: ['Look at the slowest block\'s formula for BY on large lists or ADD of a dimension that is not needed.', 'Split wide formulas so only the changed part recalculates.'],
+      prompt: 'These Pigment blocks are the slowest to calculate. Suggest formula or structure changes to speed each one up: ' }); }
+  { const maxCard = Math.max(0, ...all.map((m) => m.card || 0));
+    const grain = calc.filter((m) => topLevelDivide(m.formula) && (m.pct || ratioName.test(m.name)) && m.card && m.card >= maxCard * 0.9);
+    add({ id: 'storedratios', p: 'performance', kind: 'Judgement', imp: 'L', eff: 'S', title: 'Compute detailed ratios in the view', score: 1 - grain.length / Math.max(1, calc.length) * 4,
+      result: plural(grain.length, 'ratio is', 'ratios are') + ' stored at the model\'s finest grain',
+      why: plural(grain.length, 'ratio is', 'ratios are') + ' stored at the model\'s finest grain, as large as the biggest block, though nobody reads a ratio at that level.',
+      blocks: grain.map((m) => ({ name: m.name, note: m.card.toLocaleString() + ' cells' })), steps: ['Store the ratio on fewer dimensions, or compute it as a calculated item in the view that shows it.'],
+      prompt: 'For these Pigment ratio metrics, suggest the smallest set of dimensions to keep, or how to compute them in a view instead: ' }); }
+  { const copies = calc.filter((m) => isAggCopy(m.formula) && !m.onBoard && /REMOVE/.test(m.formula));
+    add({ id: 'copies', p: 'performance', kind: 'Judgement', imp: 'L', eff: 'M', title: 'Fold roll-up copies into views', score: copies.length <= 3 ? 1 : clamp(1 - (copies.length - 3) / 10),
+      result: plural(copies.length, 'metric', 'metrics') + ' only roll another metric up (REMOVE), on no board',
+      why: plural(copies.length, 'metric only rolls', 'metrics only roll') + ' another metric up with REMOVE and sit on no board. A view pivot gives the same totals without storing them.',
+      blocks: copies, steps: ['Keep the copies other formulas need (a ratio denominator, for example).', 'Replace the rest with a view of the source metric pivoted to fewer dimensions.'],
+      prompt: 'Which of these Pigment roll-up metrics can be replaced by a view of their source metric, and which do other formulas need? ' }); }
+
+  /* ACCESS RIGHTS */
+  const roles = model.roles || [], nonAdmin = roles.filter((r) => !r.admin);
+  const has = (r, p) => (r.perms || []).includes(p);
+  { const arm = all.filter((m) => /AccessRight/i.test(m.type));
+    const secDims = model.lists.filter((l) => /^(country|region|entity|legal entity|company|department|cost cent(er|re)|business unit|territory)$/i.test(l.name));
+    const needs = secDims.length > 0;
+    add({ id: 'rls', p: 'access', kind: 'Judgement', imp: needs ? 'H' : 'L', eff: 'M', title: 'Restrict who sees which ' + (secDims[0] ? secDims[0].name.toLowerCase() : 'slice'), score: arm.length ? 1 : needs ? 0.35 : 0.8,
+      result: arm.length ? plural(arm.length, 'access-rights metric', 'access-rights metrics') + ' in use' : 'No access-rights metrics' + (needs ? '; model has ' + secDims.map((l) => l.name).join(', ') : ''),
+      why: 'There are no access-rights metrics, so everyone who opens the model sees every ' + (secDims.map((l) => l.name.toLowerCase()).join(' and ') || 'item') + '. Fine for a sandbox; on a client model, regional owners usually see only their own.',
+      blocks: secDims.map((l) => ({ name: l.name, note: 'list' })), steps: ['Add a mapping of users to the ' + (secDims[0] ? secDims[0].name : 'list') + ' items they own.', 'Create an access-rights metric from it and apply it to the application.', 'Test it by viewing the model as a non-admin user.'],
+      prompt: 'Design row-level security for a Pigment model with ' + (secDims.map((l) => l.name).join(', ') || 'these lists') + ': the user mapping, the access-rights metric formula, and how to test it.' }); }
+  { const w = nonAdmin.filter((r) => has(r, 'WriteYesByDefault'));
+    const notModel = w.filter((r) => !has(r, 'ConfigureBlock'));
+    add({ id: 'write', p: 'access', kind: 'Computed', imp: 'M', eff: 'S', title: 'Make write access opt-in', score: nonAdmin.length ? 1 - notModel.length / nonAdmin.length : 1,
+      result: w.length + ' of ' + nonAdmin.length + ' non-admin roles can write to every block by default',
+      why: plural(notModel.length, 'role', 'roles') + ' that cannot build blocks (' + notModel.map((r) => r.name).join(', ') + ') can still write to every input by default, so one stray edit can change anything.',
+      blocks: notModel.map((r) => ({ name: r.name, note: 'role' })), steps: ['Set these roles to no write by default.', 'Grant write on the input metrics and lists each role is meant to fill.'],
+      prompt: 'For Pigment roles ' + notModel.map((r) => r.name).join(', ') + ', list the input blocks each should be able to write, so default write can be turned off.' }); }
+  { const imp = nonAdmin.filter((r) => has(r, 'RunImport') && !has(r, 'ConfigureImport'));
+    add({ id: 'imports', p: 'access', kind: 'Computed', imp: 'M', eff: 'S', title: 'Limit who can run imports', score: nonAdmin.length ? 1 - imp.length / nonAdmin.length : 1,
+      result: plural(imp.length, 'role runs', 'roles run') + ' imports without configuring them',
+      why: plural(imp.length, 'role', 'roles') + ' (' + imp.map((r) => r.name).join(', ') + ') can run and schedule imports they cannot configure. An import can overwrite whole lists and transaction tables.',
+      blocks: imp.map((r) => ({ name: r.name, note: 'role' })), steps: ['Remove the run and schedule import rights from roles that only plan or review.', 'Keep imports with the modeler role, or a named data owner.'],
+      prompt: 'Which of these Pigment roles need to run imports, and what is the safer setup for the rest: ' }); }
+  { const admins = roles.filter((r) => r.admin);
+    const everyone = all.filter((m) => m.everyone);
+    add({ id: 'admins', p: 'access', kind: 'Computed', imp: 'L', eff: 'S', title: 'Check open-to-everyone blocks and admin roles', score: clamp(1 - Math.max(0, admins.length - 1) * 0.3 - everyone.length / Math.max(1, all.length) * 2),
+      result: plural(admins.length, 'admin role', 'admin roles') + ', ' + plural(everyone.length, 'block', 'blocks') + ' readable by everyone',
+      why: plural(admins.length, 'admin role', 'admin roles') + ' and ' + plural(everyone.length, 'block', 'blocks') + ' that bypass access rules. Each extra one widens who sees everything.',
+      blocks: everyone, steps: ['Keep one admin role.', 'Turn off "Readable by everyone" unless the block holds reference data.'],
+      prompt: 'Review these Pigment blocks marked readable by everyone and say which should follow access rights instead: ' }); }
+
+  /* a model file or a plain metadata read does not carry every fact: a check without its facts has no score */
+  (model.unknown || []).forEach((id) => { const c = out.find((x) => x.id === id); if (c) Object.assign(c, { score: null, blocks: [], result: 'Not in this model file' }); });
+  out.forEach((c) => {
+    c.score = c.score == null ? null : clamp(c.score);
+    c.n = c.blocks.length;
+    c.gap = c.score == null ? 0 : 1 - c.score;
+    c.priority = IMP[c.imp] * c.gap * EFF[c.eff];
+  });
+  const pillar = {};
+  PILLARS.forEach(([k]) => {
+    const cs = out.filter((c) => c.p === k && c.score != null);
+    const w = cs.reduce((a, c) => a + IMP[c.imp], 0);
+    pillar[k] = cs.length ? Math.round((100 * cs.reduce((a, c) => a + IMP[c.imp] * c.score, 0)) / w) : null;
+  });
+  /* with neither cell counts nor run times, what is left says too little to score performance */
+  if ((model.unknown || []).includes('slow') && (model.unknown || []).includes('cardinality')) pillar.performance = null;
+  const vals = Object.values(pillar).filter((v) => v != null);
+  return { checks: out, pillar, overall: vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : null };
+}
+
+/* ---------- render ---------- */
+/* Inside Tracer this page scores the model picked in the menu; opened alone it scores the sample. */
+const SHELL_MODELS = (() => { try { return window.parent !== window ? window.parent.TLModels || null : null; } catch (e) { return null; } })();
+const PICKED = (SHELL_MODELS && SHELL_MODELS.forPage('model-performance')) || window.MP_SAMPLE;
+let model = PICKED, result = null, filter = 'all';
+const VERDICT = {
+  structure: (s) => (s == null ? 'Nothing to check' : s >= 85 ? 'Easy to find your way around' : s >= 70 ? 'Readable, with untidy corners' : 'Hard to navigate'),
+  formulas: (s) => (s == null ? 'Nothing to check' : s >= 85 ? 'Formulas compute what they claim' : (model.unknown || []).includes('ratios') ? 'Some formulas need a tidy-up' : s >= 70 ? 'Some totals need attention' : 'Some totals are wrong'),
+  performance: (s) => (s == null ? 'No timing data yet' : s >= 85 ? 'Light and fast' : s >= 70 ? 'Watch the largest blocks' : 'Slow where it matters'),
+  access: (s) => (s == null ? 'Roles not read yet' : s >= 85 ? 'Tight by default' : s >= 70 ? 'Open in a few places' : 'Open by default'),
+};
+function render() {
+  result = score(model);
+  const { checks, pillar, overall } = result;
+  const fixes = checks.filter((c) => c.gap > 0.001 && c.n > 0).sort((a, b) => b.priority - a.priority);
+  $('#kicker').textContent = model.app + (model.source === 'sample' ? ' · sample snapshot, ' + model.asOf : model.source === 'model' ? ' · ' + model.asOf : ' · read live from Pigment, ' + model.asOf);
+  const worst = PILLARS.map(([k, n]) => [k, n, pillar[k]]).filter((x) => x[2] != null).sort((a, b) => a[2] - b[2]);
+  const best = worst[worst.length - 1];
+  const lc = (t) => t.charAt(0).toLowerCase() + t.slice(1);
+  $('#headline').textContent = !fixes.length ? 'Every check passes.'
+    : fixes.length === 1 ? fixes[0].title + '.' : fixes[0].title + ', then ' + lc(fixes[1].title) + '.';
+  const highs = fixes.filter((f) => f.imp === 'H').length;
+  $('#lede').textContent = fixes.length
+    ? plural(fixes.length, 'fix', 'fixes') + ' found across ' + model.metrics.length + ' metrics and ' + model.lists.length + ' lists. ' +
+      (highs ? highs + ' of them change numbers people read or who can see them. ' : '') +
+      (best ? best[1] + ' is strongest, at ' + best[2] + '. ' : '') +
+      (fixes.slice(0, 3).every((f) => f.eff === 'S') ? 'The top three are quick fixes.' : '')
+    : 'Checked ' + model.metrics.length + ' metrics and ' + model.lists.length + ' lists.';
+  $('#overall').textContent = overall == null ? '–' : overall;
+  $('#pillars').innerHTML = PILLARS.map(([k, n]) => {
+    const s = pillar[k], b = band(s);
+    return '<button type="button" class="pl" data-p="' + k + '"><div class="tube"><div class="fill f-' + b + '" style="height:' + (s == null ? 6 : Math.max(4, s)) + '%"></div></div>' +
+      '<div class="num ' + b + '">' + (s == null ? 'n/a' : s) + '</div><div class="nm">' + n + '</div><div class="vd">' + esc(VERDICT[k](s)) + '</div></button>';
+  }).join('');
+  const counts = { all: fixes.length }; fixes.forEach((f) => (counts[f.p] = (counts[f.p] || 0) + 1));
+  $('#filters').innerHTML = [['all', 'All']].concat(PILLARS).map(([k, n]) => '<button type="button" class="chip" data-f="' + k + '" aria-pressed="' + (filter === k) + '">' + n + ' · ' + (counts[k] || 0) + '</button>').join('');
+  const shown = fixes.filter((f) => filter === 'all' || f.p === filter);
+  $('#fixes').innerHTML = shown.length ? shown.map((f) => {
+    const rank = fixes.indexOf(f) + 1;
+    const names = f.blocks.map((b) => b.name);
+    const prompt = f.prompt + (f.prompt.endsWith(': ') || f.prompt.endsWith('? ') ? names.map((x) => '‘' + x + '’').join(', ') : '');
+    return '<li data-id="' + f.id + '"><details class="fx' + (rank <= 3 ? ' top3' : '') + '"><summary><span class="rk">' + rank + '</span><div><h3>' + esc(f.title) + '</h3><p class="why">' + esc(f.why) + '</p></div>' +
+      '<div class="tags"><span class="tg ' + f.imp.toLowerCase() + '">' + IMPN[f.imp] + '</span><span class="tg">' + EFFN[f.eff] + '</span><span class="tg">' + esc(PILLARS.find((p) => p[0] === f.p)[1]) + '</span><span class="tg">' + f.kind + '</span></div></summary>' +
+      '<div class="body"><div><h4>' + plural(f.n, 'block', 'blocks') + '</h4><div class="blocks">' + f.blocks.map((b) => '<code title="' + esc(b.note || '') + '">' + esc(b.name) + (b.note ? ' · ' + esc(b.note) : '') + '</code>').join('') + '</div></div>' +
+      '<div><h4>How to fix</h4><ol>' + f.steps.map((s) => '<li>' + esc(s) + '</li>').join('') + '</ol></div>' +
+      '<div><h4>Prompt to start it</h4><pre class="prompt">' + esc(prompt) + '</pre><div class="row" style="margin-top:8px"><button type="button" class="btn" data-copy="' + esc(prompt) + '">Copy prompt</button><span class="how">Paste into Claude with the Pigment connector, or Pigment AI. Review before applying.</span></div></div></div></details></li>';
+  }).join('') : '<li class="empty">Nothing to fix in this pillar.</li>';
+  $('#checkRows').innerHTML = checks.map((c) => '<tr><td>' + esc(PILLARS.find((p) => p[0] === c.p)[1]) + '</td><td>' + esc(c.title) + '</td><td>' + c.kind + '</td><td>' + esc(c.result) + '</td><td class="sc ' + band(c.score == null ? null : c.score * 100) + '">' + (c.score == null ? 'n/a' : Math.round(c.score * 100)) + '</td></tr>').join('');
+  $('#foot').textContent = (model.source === 'model' ? 'Scored from the blocks, formulas and settings in ' + model.app + '. Checks marked n/a need facts it does not carry; use Full check in Pigment to fill them in. ' : model.source === 'sample'
+    ? 'Sample: a metadata snapshot of the Lumina sample model (names, formulas, settings and roles; no cell values). '
+    : 'Your model: read live through your own Pigment connector and kept only in this view; nothing is saved or written back. ') +
+    'Frames, views and imports are not inspected, so "unused" means unused by boards and formulas.';
+  renderTrace();
+  if (window.MPMotion) MPMotion.after({ model, result, lineage, PILLARS, IMP, VERDICT, band, esc, plural, stripComments, topLevelDivide });
+}
+document.addEventListener('click', (e) => {
+  const f = e.target.closest('[data-f]'); if (f) { filter = f.dataset.f; render(); return; }
+  const p = e.target.closest('.pl'); if (p) { filter = p.dataset.p; render(); $('#fixes').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+  const c = e.target.closest('[data-copy]');
+  if (c) { const t = c.dataset.copy; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => { c.textContent = 'Copied'; setTimeout(() => (c.textContent = 'Copy prompt'), 1500); }, () => { c.textContent = 'Select the text above to copy'; }); }
+});
+
+/* ---------- where every number comes from ---------- */
+const unq = (t) => (t && t[0] === "'" ? t.slice(1, -1) : t);
+function lineage(model) {
+  const M = {}, L = {};
+  model.metrics.forEach((m) => (M[m.name] = m));
+  model.lists.forEach((l) => (L[l.name] = l));
+  const node = {};
+  model.metrics.forEach((m) => {
+    const f = stripComments(m.formula || '').replace(/"[^"]*"/g, ' ');
+    const depth = []; let d = 0;
+    for (const ch of f) { if (ch === '[') d++; depth.push(d); if (ch === ']') d--; }
+    const deps = [], src = [];
+    const re = /('[^']*'|[A-Za-z_]\w*)(?:\s*\.\s*('[^']*'|[A-Za-z_]\w*))?/g; let x;
+    while ((x = re.exec(f))) {
+      const a = unq(x[1]), b = x[2] && unq(x[2]);
+      if (M[a] && a !== m.name) { if (!deps.includes(a)) deps.push(a); }
+      else if (L[a] && b && depth[x.index] === 0) { const k = a + ' › ' + b; if (!src.includes(k)) src.push(k); }
+    }
+    const note = ((m.formula || '').match(/\/\/\s*([^\n]+)/) || [])[1] || '';
+    node[m.name] = { m, deps, src, note: note.trim() };
+  });
+  const kindOf = (m) => m.input === 'ManualInput' ? (/settings/i.test(m.folder) || /^SET\b/.test(m.name) ? 'setting, typed in' : 'input, typed in')
+    : m.input === 'FormulaWithManualInput' || m.override ? 'formula, can be typed over' : m.formula ? 'formula' : 'block';
+  const srcKind = (k) => { const l = L[k.split(' › ')[0]]; return l && /Transaction/i.test(l.kind) ? 'loaded by import' : 'list property'; };
+  const usedBy = {}; Object.values(node).forEach((n) => n.deps.forEach((d) => (usedBy[d] = (usedBy[d] || 0) + 1)));
+  let outs = model.metrics.filter((m) => m.onBoard), outsWhy = 'on a board';
+  if (!outs.length) { outs = model.metrics.filter((m) => m.formula && !usedBy[m.name]); outsWhy = 'used by no other metric'; }
+  outs = outs.slice(0, 12);
+  const reach = (name) => {
+    const seen = new Set(), src = new Set(), inp = new Set(); let steps = 0;
+    const walk = (n, dp) => { if (seen.has(n)) return; seen.add(n); steps = Math.max(steps, dp); const x = node[n]; if (!x) return;
+      if (x.m.input === 'ManualInput') inp.add(n); x.src.forEach((s) => src.add(s)); x.deps.forEach((c) => walk(c, dp + 1)); };
+    walk(name, 0); return { blocks: seen.size, src: [...src], inp: [...inp], steps };
+  };
+  const all = { src: new Set(), inp: new Set() };
+  Object.values(node).forEach((n) => { n.src.forEach((s) => all.src.add(s)); if (n.m.input === 'ManualInput') all.inp.add(n.m.name); });
+  return { node, outs, outsWhy, reach, kindOf, srcKind, entry: { src: [...all.src].sort(), inp: [...all.inp].sort() } };
+}
+const shortF = (f) => { const t = stripComments(f || '').replace(/\s+/g, ' ').trim(); return t.length > 220 ? t.slice(0, 217) + '…' : t; };
+function treeHTML(T, name, seen, dp) {
+  const n = T.node[name]; if (!n) return '<li>' + esc(name) + '</li>';
+  if (seen.has(name)) return '<li><b>' + esc(name) + '</b><span class="k">traced above</span></li>';
+  seen.add(name);
+  const kids = dp >= 8 ? '' : n.deps.map((c) => treeHTML(T, c, seen, dp + 1)).join('') +
+    n.src.map((s) => '<li><span class="sr">' + esc(s) + '</span><span class="k">' + T.srcKind(s) + '</span></li>').join('');
+  return '<li><b>' + esc(name) + '</b><span class="k">' + T.kindOf(n.m) + '</span>' + (n.note ? '<span class="nt">' + esc(n.note) + '</span>' : '') +
+    (n.m.formula ? '<code class="f">' + esc(shortF(n.m.formula)) + '</code>' : '') + (kids ? '<ul>' + kids + '</ul>' : '') + '</li>';
+}
+function treeMD(T, name, seen, dp, out) {
+  const pad = '  '.repeat(dp), n = T.node[name];
+  if (!n) { out.push(pad + '- ' + name); return; }
+  if (seen.has(name)) { out.push(pad + '- **' + name + '** (traced above)'); return; }
+  seen.add(name);
+  out.push(pad + '- **' + name + '** (' + T.kindOf(n.m) + ')' + (n.note ? ': ' + n.note : '') + (n.m.formula ? ' `' + shortF(n.m.formula).replace(/`/g, "'") + '`' : ''));
+  if (dp >= 8) return;
+  n.deps.forEach((c) => treeMD(T, c, seen, dp + 1, out));
+  n.src.forEach((s) => out.push(pad + '  - ' + s + ' (' + T.srcKind(s) + ')'));
+}
+const restsOn = (r) => [r.src.length ? r.src.join(', ') : '', r.inp.length ? plural(r.inp.length, 'typed-in setting') + ' (' + r.inp.join(', ') + ')' : ''].filter(Boolean).join('; ') || 'nothing outside its own formula';
+function renderTrace() {
+  const T = lineage(model);
+  $('#trSub').textContent = plural(T.outs.length, 'metric', 'metrics') + ' ' + T.outsWhy + ', each traced back through its formulas to where its numbers enter the model. Open one and play it from the source, or read every step.';
+  $('#trEnt').innerHTML = '<span><b>Numbers enter at</b></span>' + T.entry.src.map((s) => '<span>' + esc(s) + ' · ' + T.srcKind(s) + '</span>').join('') +
+    T.entry.inp.map((s) => '<span>' + esc(s) + ' · typed in</span>').join('');
+  $('#trList').innerHTML = T.outs.map((m, i) => { const r = T.reach(m.name);
+    return '<details class="tr-o"' + (i === 0 ? ' open' : '') + '><summary><h3>' + esc(m.name) + '</h3><p>' + plural(r.blocks, 'block') + ', ' + plural(r.steps, 'step') + ' deep. Rests on ' + esc(restsOn(r)) + '.</p></summary>' +
+      '<ul class="tree">' + treeHTML(T, m.name, new Set(), 0) + '</ul></details>'; }).join('') || '<div class="empty">No metrics to trace.</div>';
+}
+
+/* ---------- handover pack ---------- */
+const PK_CSS = '.pk-doc{--ink:#1F1E1D;--mut:#655F55;--ln:#E3DCCF;--ac:#B04F2B;color:var(--ink);font:400 14.5px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;max-width:940px;margin:0 auto}' +
+  '.pk-doc h1{font-size:30px;line-height:1.1;margin:0 0 4px;font-weight:700}.pk-doc h2{font-size:17px;margin:24px 0 8px;padding-top:14px;border-top:1px solid var(--ln)}.pk-doc h3{font-size:14.5px;margin:12px 0 4px}' +
+  '.pk-doc .sub{color:var(--mut);margin:0 0 12px}.pk-doc .fine{color:var(--mut);font-size:12.5px}.pk-doc .lead{font-size:16px}' +
+  '.pk-doc .score{display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px;align-items:center;margin:14px 0}.pk-doc .big b{display:block;font-size:56px;line-height:1;font-weight:700;color:var(--ac)}.pk-doc .big span{color:var(--mut);font-size:13px}' +
+  '.pk-doc .bars{display:grid;gap:6px}.pk-doc .br{display:grid;grid-template-columns:120px minmax(0,1fr) 40px;gap:8px;align-items:center;font-size:13.5px}.pk-doc .br i{display:block;height:12px;border-radius:6px;background:#EEE8DD;position:relative;overflow:hidden}.pk-doc .br i u{position:absolute;inset:0 auto 0 0;border-radius:6px}' +
+  '.pk-doc .br b{text-align:right}.pk-doc .br small{grid-column:2/4;color:var(--mut);margin-top:-4px}.pk-doc .good{background:#2F6B3F}.pk-doc .fair{background:#C9971A}.pk-doc .poor{background:#A8322B}' +
+  '.pk-doc .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:10px 0}.pk-doc .kpi{border:1px solid var(--ln);border-radius:10px;padding:8px 11px}.pk-doc .kpi b{display:block;font-size:22px;line-height:1.15}.pk-doc .kpi span{font-size:12.5px;color:var(--mut)}' +
+  '.pk-doc table{width:100%;border-collapse:collapse;font-size:13px}.pk-doc th,.pk-doc td{text-align:left;vertical-align:top;padding:6px 8px;border-bottom:1px solid var(--ln)}.pk-doc th{font-size:12px;color:var(--mut);font-weight:600}' +
+  '.pk-doc .tw{overflow-x:auto}.pk-doc .tree{list-style:none;margin:4px 0 10px;padding:0}.pk-doc .tree ul{list-style:none;margin:2px 0 0 6px;padding-left:14px;border-left:2px solid var(--ln)}.pk-doc .tree li{margin:4px 0;font-size:13px}' +
+  '.pk-doc .tree .k{color:var(--mut);font-size:12px;margin-left:6px}.pk-doc .tree .nt{display:block;color:#3D3A35}.pk-doc .tree code.f{display:block;font:11.5px/1.45 ui-monospace,Menlo,monospace;color:var(--mut);white-space:pre-wrap;overflow-wrap:anywhere}.pk-doc .tree .sr{color:var(--ac);font-weight:600}' +
+  '.pk-doc .pr{border:1px solid var(--ln);border-radius:8px;padding:8px 11px;margin:0 0 8px;break-inside:avoid}.pk-doc .pr p{margin:4px 0 0;font:12px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere}' +
+  '.pk-doc .notes{border-left:4px solid var(--ac);background:#FBF3EE;padding:8px 12px;border-radius:0 8px 8px 0;white-space:pre-wrap}.pk-doc .chg{font-size:13.5px;color:#3D3A35}' +
+  '@media(max-width:600px){.pk-doc .score{grid-template-columns:minmax(0,1fr)}.pk-doc .br{grid-template-columns:96px minmax(0,1fr) 34px}}';
+const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+const pkKey = () => model.source + ':' + model.app;
+function pkData() {
+  const R = result || score(model), T = lineage(model);
+  const fixes = R.checks.filter((c) => c.gap > 0.001 && c.n > 0).sort((a, b) => b.priority - a.priority);
+  const pillarSum = PILLARS.map(([k, n]) => { const cs = R.checks.filter((c) => c.p === k && c.score != null); const w = cs.reduce((a, c) => a + IMP[c.imp], 0);
+    return { k, n, s: R.pillar[k], verdict: VERDICT[k](R.pillar[k]), sum: cs.length ? '(' + cs.map((c) => IMP[c.imp] + ' × ' + Math.round(c.score * 100)).join(' + ') + ') ÷ ' + w : 'no checks with data', cs }; });
+  const prev = (lsGet('mp:packs', {}))[pkKey()] || null;
+  const meta = { for: ($('#pkFor').value || '').trim(), notes: ($('#pkNotes').value || '').trim() };
+  const promptOf = (f) => f.prompt + (f.prompt.endsWith(': ') || f.prompt.endsWith('? ') ? f.blocks.map((b) => '‘' + b.name + '’').join(', ') : '');
+  return { R, T, fixes, pillarSum, prev, meta, promptOf, date: today(),
+    counts: { metrics: model.metrics.length, calc: model.metrics.filter((m) => m.formula).length, lists: model.lists.filter((l) => !/Transaction/i.test(l.kind)).length, tx: model.lists.filter((l) => /Transaction/i.test(l.kind)).length, roles: (model.roles || []).length } };
+}
+const pkSrc = () => model.source === 'model' ? model.app + ', ' + model.asOf : model.source === 'sample' ? 'Sample: metadata snapshot of the ' + model.app + ', ' + model.asOf : 'Read live from Pigment, ' + model.asOf;
+function pkHTML() {
+  const D = pkData(), e = esc, R = D.R, T = D.T;
+  const top = D.fixes.slice(0, 3);
+  const bands = { good: 'good', fair: 'fair', poor: 'poor', na: 'fair' };
+  const chg = D.prev ? '<p class="chg">Last pack for this model: ' + e(D.prev.date) + ', overall ' + D.prev.overall + '. ' +
+    (D.prev.overall === R.overall ? 'No change since.' : 'Now ' + R.overall + ' (' + (R.overall > D.prev.overall ? '+' : '') + (R.overall - D.prev.overall) + ').') +
+    ' ' + PILLARS.filter(([k]) => D.prev.pillar && D.prev.pillar[k] != null && R.pillar[k] != null && D.prev.pillar[k] !== R.pillar[k]).map(([k, n]) => n + ' ' + D.prev.pillar[k] + ' → ' + R.pillar[k]).join(', ') + '</p>' : '';
+  const roles = (model.roles || []);
+  const has = (r, p) => (r.perms || []).includes(p);
+  const tick = (b) => (b ? 'Yes' : 'No');
+  return '<h1>' + e(model.app) + ': model handover pack</h1>' +
+    '<p class="sub">Prepared ' + e(D.date) + (D.meta.for ? ' for ' + e(D.meta.for) : '') + ' · ' + e(pkSrc()) + '</p>' +
+    (D.meta.notes ? '<div class="notes">' + e(D.meta.notes) + '</div>' : '') +
+    '<p class="lead">' + (D.fixes.length ? 'The model scores <b>' + R.overall + ' of 100</b>. Start with: ' + top.map((f, i) => (i + 1) + '. ' + e(f.title.toLowerCase())).join('; ') + '.' : 'The model scores <b>' + R.overall + ' of 100</b> and every check passes.') + '</p>' +
+    '<div class="score"><div class="big"><b>' + (R.overall == null ? '–' : R.overall) + '</b><span>of 100 overall</span></div><div class="bars">' +
+    D.pillarSum.map((p) => '<div class="br"><span>' + e(p.n) + '</span><i><u class="' + bands[band(p.s)] + '" style="width:' + (p.s == null ? 0 : p.s) + '%"></u></i><b>' + (p.s == null ? 'n/a' : p.s) + '</b><small>' + e(p.verdict) + '</small></div>').join('') + '</div></div>' + chg +
+    '<div class="kpis"><div class="kpi"><b>' + D.counts.metrics + '</b><span>metrics, ' + D.counts.calc + ' with formulas</span></div><div class="kpi"><b>' + D.counts.lists + '</b><span>lists</span></div><div class="kpi"><b>' + D.counts.tx + '</b><span>transaction lists, loaded by import</span></div><div class="kpi"><b>' + T.entry.inp.length + '</b><span>typed-in settings and inputs</span></div><div class="kpi"><b>' + D.counts.roles + '</b><span>roles</span></div></div>' +
+    '<h2>Where every number comes from</h2><p>Numbers enter the model at ' + plural(T.entry.src.length, 'place') + ' it reads from lists and imports (' + e(T.entry.src.join(', ') || 'none') + ')' + (T.entry.inp.length ? ' and ' + plural(T.entry.inp.length, 'typed-in block') + ' (' + e(T.entry.inp.join(', ')) + ')' : '') + '. Everything else is a formula. Below, each metric ' + e(T.outsWhy) + ' is traced back to those entry points; a block already traced is not repeated.</p>' +
+    (() => { const seen = new Set(); return T.outs.map((m) => { const r = T.reach(m.name); return '<h3>' + e(m.name) + '</h3><p class="fine">' + plural(r.blocks, 'block') + ', ' + plural(r.steps, 'step') + ' deep. Rests on ' + e(restsOn(r)) + '.</p><ul class="tree">' + treeHTML(T, m.name, seen, 0) + '</ul>'; }).join(''); })() +
+    '<h2>Fixes, most valuable first</h2>' + (D.fixes.length ? '<div class="tw"><table><thead><tr><th>#</th><th>Fix</th><th>Why it matters</th><th>Impact</th><th>Effort</th><th>Blocks</th></tr></thead><tbody>' +
+    D.fixes.map((f, i) => '<tr><td><b>' + (i + 1) + '</b></td><td><b>' + e(f.title) + '</b></td><td>' + e(f.why) + '</td><td>' + IMPN[f.imp].replace(' impact', '') + '</td><td>' + EFFN[f.eff] + '</td><td>' + e(f.blocks.slice(0, 6).map((b) => b.name).join(', ') + (f.blocks.length > 6 ? ' and ' + (f.blocks.length - 6) + ' more' : '')) + '</td></tr>').join('') + '</tbody></table></div>' : '<p>Nothing to fix.</p>') +
+    (roles.length ? '<h2>Who can do what</h2><div class="tw"><table><thead><tr><th>Role</th><th>Admin</th><th>Writes everywhere by default</th><th>Runs imports</th><th>Builds blocks</th></tr></thead><tbody>' +
+    roles.map((r) => '<tr><td>' + e(r.name) + '</td><td>' + tick(r.admin) + '</td><td>' + (r.admin ? 'Yes' : tick(has(r, 'WriteYesByDefault'))) + '</td><td>' + (r.admin ? 'Yes' : tick(has(r, 'RunImport'))) + '</td><td>' + (r.admin ? 'Yes' : tick(has(r, 'ConfigureBlock'))) + '</td></tr>').join('') + '</tbody></table></div>' : '') +
+    (top.length ? '<h2>Prompts to start the top fixes</h2><p class="fine">Paste into Claude with the Pigment connector, or Pigment AI. Review every change before applying it.</p>' + top.map((f, i) => '<div class="pr"><b>' + (i + 1) + '. ' + e(f.title) + '</b><p>' + e(D.promptOf(f)) + '</p></div>').join('') : '') +
+    '<h2>How the scores are worked out</h2><p class="fine">Each check scores 0 to 100. A pillar is the impact-weighted average of its checks (high impact counts 3, medium 2, low 1). Overall is the plain average of the pillars that have data. <b>Computed</b> checks count what Pigment reports; <b>judgement</b> checks apply a modeling rule of thumb.</p>' +
+    '<div class="tw"><table><thead><tr><th>Pillar</th><th>Working</th><th>Score</th></tr></thead><tbody>' + D.pillarSum.map((p) => '<tr><td>' + e(p.n) + '</td><td>' + e(p.sum) + '</td><td><b>' + (p.s == null ? 'n/a' : p.s) + '</b></td></tr>').join('') +
+    '<tr><td>Overall</td><td>(' + D.pillarSum.filter((p) => p.s != null).map((p) => p.s).join(' + ') + ') ÷ ' + D.pillarSum.filter((p) => p.s != null).length + '</td><td><b>' + R.overall + '</b></td></tr></tbody></table></div>' +
+    '<div class="tw"><table><thead><tr><th>Pillar</th><th>Check</th><th>Kind</th><th>What was counted</th><th>Score</th></tr></thead><tbody>' +
+    R.checks.map((c) => '<tr><td>' + e(PILLARS.find((p) => p[0] === c.p)[1]) + '</td><td>' + e(c.title) + '</td><td>' + c.kind + '</td><td>' + e(c.result) + '</td><td>' + (c.score == null ? 'n/a' : Math.round(c.score * 100)) + '</td></tr>').join('') + '</tbody></table></div>' +
+    '<p class="fine">Read from model metadata only: names, formulas, settings, roles and calculation stats. No cell values, and nothing written back. Frames, views and imports are not inspected, so “unused” means unused by boards and formulas. Prepared with Tracer.</p>';
+}
+function pkMarkdown() {
+  const D = pkData(), R = D.R, T = D.T, L = [];
+  L.push('# ' + model.app + ': model handover pack', '', '_Prepared ' + D.date + (D.meta.for ? ' for ' + D.meta.for : '') + ' · ' + pkSrc() + '_', '');
+  if (D.meta.notes) L.push('> ' + D.meta.notes.replace(/\n/g, '\n> '), '');
+  L.push('**Overall: ' + R.overall + ' of 100**', '');
+  D.pillarSum.forEach((p) => L.push('- ' + p.n + ': **' + (p.s == null ? 'n/a' : p.s) + '**, ' + p.verdict));
+  if (D.prev) L.push('', 'Last pack for this model: ' + D.prev.date + ', overall ' + D.prev.overall + '.');
+  L.push('', '## Where every number comes from', '', 'Entry points: ' + (T.entry.src.join(', ') || 'none') + (T.entry.inp.length ? '; typed in: ' + T.entry.inp.join(', ') : '') + '.', '');
+  const seen = new Set();
+  T.outs.forEach((m) => { const r = T.reach(m.name); L.push('### ' + m.name, '', '_' + plural(r.blocks, 'block') + ', ' + plural(r.steps, 'step') + ' deep. Rests on ' + restsOn(r) + '._', ''); treeMD(T, m.name, seen, 0, L); L.push(''); });
+  L.push('## Fixes, most valuable first', '', '| # | Fix | Impact | Effort | Blocks |', '|---|---|---|---|---|');
+  D.fixes.forEach((f, i) => L.push('| ' + (i + 1) + ' | ' + f.title + ' | ' + IMPN[f.imp].replace(' impact', '') + ' | ' + EFFN[f.eff] + ' | ' + f.blocks.slice(0, 6).map((b) => b.name).join(', ').replace(/\|/g, '/') + ' |'));
+  if ((model.roles || []).length) { L.push('', '## Who can do what', '', '| Role | Admin | Writes by default | Runs imports | Builds blocks |', '|---|---|---|---|---|');
+    model.roles.forEach((r) => { const h = (p) => r.admin || (r.perms || []).includes(p) ? 'Yes' : 'No'; L.push('| ' + r.name + ' | ' + (r.admin ? 'Yes' : 'No') + ' | ' + h('WriteYesByDefault') + ' | ' + h('RunImport') + ' | ' + h('ConfigureBlock') + ' |'); }); }
+  L.push('', '## Prompts to start the top fixes', '');
+  D.fixes.slice(0, 3).forEach((f, i) => L.push('**' + (i + 1) + '. ' + f.title + '**', '', '```', D.promptOf(f), '```', ''));
+  L.push('## How the scores are worked out', '', 'A pillar is the impact-weighted average of its checks (high 3, medium 2, low 1). Overall is the average of the pillars with data.', '');
+  D.pillarSum.forEach((p) => L.push('- ' + p.n + ' ' + (p.s == null ? 'n/a' : p.s) + ' = ' + p.sum));
+  L.push('', '| Pillar | Check | Kind | What was counted | Score |', '|---|---|---|---|---|');
+  R.checks.forEach((c) => L.push('| ' + PILLARS.find((p) => p[0] === c.p)[1] + ' | ' + c.title + ' | ' + c.kind + ' | ' + String(c.result).replace(/\|/g, '/') + ' | ' + (c.score == null ? 'n/a' : Math.round(c.score * 100)) + ' |'));
+  L.push('', '_Model metadata only: no cell values, nothing written back. Prepared with Tracer._');
+  return L.join('\n');
+}
+const pkMsg = (t) => { $('#pkMsg').textContent = t; };
+const pkSlug = () => (String(model.app).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'model') + '-handover';
+function pkRemember() { const all = lsGet('mp:packs', {}); all[pkKey()] = { date: today(), overall: result.overall, pillar: result.pillar }; lsSet('mp:packs', all); }
+function pkRender() { $('#pkDoc').innerHTML = pkHTML(); lsSet('mp:packMeta', { for: $('#pkFor').value, notes: $('#pkNotes').value }); }
+function pkOpen() { const m = lsGet('mp:packMeta', {}); $('#pkFor').value = m.for || ''; $('#pkNotes').value = m.notes || ''; pkRender(); $('#pkOv').hidden = false; $('[data-pk-close]').focus(); }
+async function pkSave(kind) {
+  const name = pkSlug() + (kind === 'md' ? '.md' : '.html');
+  const data = kind === 'md' ? pkMarkdown() : '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' + esc(model.app) + ' handover pack</title><style>body{margin:0;padding:32px 20px;background:#fff}' + PK_CSS + '@media print{.pk-doc h2{break-after:avoid}}</style></head><body><div class="pk-doc">' + pkHTML() + '</div></body></html>';
+  let dl = null; try { let c = window.claude; if (!c || typeof c.use !== 'function') c = window.parent && window.parent !== window ? window.parent.claude : null; if (c && typeof c.use === 'function') dl = await c.use('downloads'); } catch (e) {}
+  if (dl) { try { await dl.save({ filename: name, data }); pkRemember(); pkMsg('Saved ' + name + '.'); } catch (e) { pkMsg('The download was not saved. Use Copy Markdown instead.'); } return; }
+  pkCopy('Downloads are blocked here, so the Markdown was copied instead.');
+}
+function pkCopy(okMsg) {
+  const t = pkMarkdown();
+  (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => { pkRemember(); pkMsg(okMsg || 'Copied the pack as Markdown.'); }, () => pkMsg('Copying was blocked. Select the page text to copy it.'));
+}
+{ const st = document.createElement('style'); st.textContent = PK_CSS; document.head.append(st); }
+$('#pkOpen').addEventListener('click', pkOpen);
+$('#pkOv').addEventListener('click', (e) => {
+  const q = (s) => e.target.closest(s); let x;
+  if (q('[data-pk-close]') || e.target.id === 'pkOv') { $('#pkOv').hidden = true; $('#pkOpen').focus(); return; }
+  if ((x = q('[data-pk-dl]'))) { pkSave(x.dataset.pkDl); return; }
+  if (q('[data-pk-copy]')) pkCopy();
+});
+$('#pkFor').addEventListener('input', pkRender); $('#pkNotes').addEventListener('input', pkRender);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#pkOv').hidden) { $('#pkOv').hidden = true; $('#pkOpen').focus(); } });
+
+/* ---------- live: the viewer's own Pigment connector, read only ---------- */
+const call = (tool, input) => window.TLReads.call(tool, input);
+const ERR = {
+  not_granted: 'Your model works when Tracer is open on claude.ai with the Pigment connector added. The sample still works.',
+  server_not_connected: 'No Pigment connector yet: add Pigment in claude.ai Settings, Connectors, then reload.',
+  needs_reauth: 'Your Pigment sign-in has lapsed: reconnect Pigment in claude.ai Settings, Connectors, then try again.',
+  not_in_manifest: 'Pigment is turned off for this page. The sample still works.',
+  consent_required: 'Allow Tracer to read Pigment when asked, then try again.',
+  approval_required: 'Allow Tracer to read Pigment when asked, then try again.',
+  rate_limited: 'Pigment is busy. Try again in a moment.', server_unavailable: 'Pigment did not answer. Try again in a moment.',
+};
+const status = (t, err) => { const s = $('#status'); s.hidden = !t; s.textContent = t || ''; s.classList.toggle('err', !!err); };
+const fail = (e) => status(e && e.code === 'turned_off' ? e.message : ERR[e && e.code] || ('Pigment refused the request: ' + String((e && e.message) || (e && e.code) || 'unknown error').slice(0, 200)), true);
+const today = () => { const d = new Date(); return d.getDate() + ' ' + d.toLocaleString('en', { month: 'short' }) + ' ' + d.getFullYear(); };
+
+async function pickLive() {
+  $('#srcSample').setAttribute('aria-pressed', 'false'); $('#srcLive').setAttribute('aria-pressed', 'true');
+  status('Listing your Pigment applications…');
+  try {
+    const r = await call('get_applications', {});
+    const apps = (r && r.applications) || [];
+    if (!apps.length) { status('Your Pigment connector reaches no applications.', true); return; }
+    $('#appPick').innerHTML = apps.map((a) => '<option value="' + esc(a.id) + '">' + esc(a.name) + '</option>').join('');
+    $('#appPick').hidden = false; $('#runLive').hidden = false;
+    status('Pick an application and press Score it. Only metadata is read: names, formulas, settings, roles and calculation stats.');
+  } catch (e) { fail(e); }
+}
+async function runLive() {
+  const id = $('#appPick').value, name = $('#appPick').selectedOptions[0].textContent;
+  const now = new Date(), from = new Date(now.getTime() - 30 * 864e5);
+  try {
+    const metrics = [];
+    for (let page = 1; page <= 40; page++) {
+      status('Reading metrics, page ' + page + '…');
+      const r = await call('search_metrics_and_lists', { applicationId: id, includeSharedBlocks: false, kind: ['Metric'], showDetails: true, pageNumber: page });
+      (r.metrics || []).forEach((m) => metrics.push(m));
+      if (!r.totalPages || page >= r.totalPages) break;
+    }
+    status('Reading lists…');
+    const lists = [];
+    for (let page = 1; page <= 20; page++) {
+      const r = await call('search_metrics_and_lists', { applicationId: id, includeSharedBlocks: false, kind: ['Dimension', 'TransactionList'], pageNumber: page });
+      (r.summarizedLists || []).forEach((g) => (g.lists || []).forEach((l) => lists.push({ name: l.friendlyName, kind: l.kind })));
+      if (!r.totalPages || page >= r.totalPages) break;
+    }
+    status('Reading issues, roles and calculation stats…');
+    const [iss, rl, card, time] = await Promise.all([
+      call('list_issues', { applicationId: id }).catch(() => ({ issues: [] })),
+      call('list_roles', { applicationId: id }).catch(() => ({ roles: [] })),
+      call('get_top_blocks_by_performance', { applicationId: id, criteria: 'CombinedCardinality', rangeStart: from.toISOString(), rangeEnd: now.toISOString(), topN: 200 }).catch(() => ({ blocks: [] })),
+      call('get_top_blocks_by_performance', { applicationId: id, criteria: 'ExecutionTimeSumMs', rangeStart: from.toISOString(), rangeEnd: now.toISOString(), topN: 25 }).catch(() => null),
+    ]);
+    const byId = {}; metrics.forEach((m) => (byId[m.id] = m));
+    const cardOf = {}; ((card && card.blocks) || []).forEach((b) => (cardOf[b.blockId] = b.combinedCardinality));
+    const prof = (b) => b.job_profile || b.jobProfile || {};
+    model = {
+      source: 'live', app: name, asOf: today(),
+      metrics: metrics.map((m) => {
+        const nf = (m.defaultFormat && m.defaultFormat.numberFormatOptions) || {};
+        return { name: m.friendlyName, folder: m.folderPath || '/', type: m.type, dims: (m.dimensions || []).map((d) => d.name), formula: m.formula || '',
+          aggT: m.defaultAggregatorForTemporalDimensions || '', aggO: m.defaultAggregatorForNonTemporalDimensions || '', onBoard: (m.usedInBoards || []).length > 0,
+          input: m.inputSettings, pct: nf.multiplier === 100 || nf.multiplierSuffix === '%', card: cardOf[m.id] == null ? null : cardOf[m.id],
+          desc: !!(m.description && m.description.trim()), descText: m.description || '', inError: !!m.isFormulaInError, override: !!m.overrideEnabled, everyone: !!m.readableByEveryone };
+      }),
+      lists,
+      issues: ((iss && iss.issues) || []).map((i) => String(i.blockName || i.name || i.message || i.type || 'Issue')),
+      timedChecked: !!time,
+      timed: ((time && time.blocks) || []).map((b) => { const p = prof(b); return { name: (byId[b.blockId] || {}).friendlyName || b.blockType || 'Block', avgMs: p.avg_ms || p.avgMs || p.executionTimeAvgMs || 0, sumMs: p.sum_ms || p.sumMs || p.executionTimeSumMs || 0, count: p.count || p.executionCount || 0 }; }),
+      roles: ((rl && rl.roles) || []).map((r) => ({ name: r.friendlyName, admin: !!r.admin, perms: r.grantedPermissions || [] })),
+    };
+    filter = 'all'; status(''); render();
+  } catch (e) { fail(e); }
+}
+$('#srcSample').addEventListener('click', () => { $('#srcSample').setAttribute('aria-pressed', 'true'); $('#srcLive').setAttribute('aria-pressed', 'false'); $('#appPick').hidden = true; $('#runLive').hidden = true; status(''); model = PICKED; filter = 'all'; render(); });
+if (SHELL_MODELS) { $('#srcSample').textContent = 'This model'; $('#srcLive').textContent = 'Full check in Pigment'; $('#srcLive').title = 'Reads issues, roles and calculation times through your own Pigment connection'; }
+$('#srcLive').addEventListener('click', pickLive);
+$('#runLive').addEventListener('click', runLive);
+try { const t = (window.parent !== window && window.parent.document.documentElement.getAttribute('data-theme')) || ''; if (t === 'dark') document.documentElement.setAttribute('data-theme', 'dark'); } catch (e) {}
+render();
+}
+</script>
+</body>
+</html>

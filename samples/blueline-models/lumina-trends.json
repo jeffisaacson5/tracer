@@ -1,0 +1,624 @@
+{
+  "name": "Trends 2024 to 2028",
+  "model": "lumina_live",
+  "asOf": "2026-12-06",
+  "note": "Lumina is a fictional company; the changes drawn here are an illustration of industry trends, not Lumina's plan. Up to 2026 the trends are seen today (products shipping, surveys). 2027 and 2028 are projections: analyst forecasts or our own reading of where the trends lead. Vendor surveys are directional.",
+  "start": {
+    "year": "2024",
+    "n": "Lumina's stack today",
+    "says": "Sales, finance and HR systems at the bottom, copied every night into the warehouse, imported into Pigment, read by people at the top. Press Play to see how this picture changes by 2028."
+  },
+  "end": {
+    "year": "2028",
+    "n": "Lumina in 2028, if the trends hold",
+    "says": "Fewer copies, one definition of each number, data that moves as it happens and flows both ways, one standard plug for agents, and agents doing the first draft while people decide."
+  },
+  "chapters": [
+    {
+      "id": "shared",
+      "n": "Shared, not copied",
+      "year": 2025,
+      "says": "The warehouse used to copy the sales and HR tables every night. Now it reads them where they live. One table, seen from two places, with nothing to keep in sync.",
+      "seen": [
+        "Salesforce and Snowflake, and Salesforce and Databricks, share data both ways without copying it.",
+        "Snowflake lists the same kind of no-copy link with SAP and Workday."
+      ],
+      "projected": [
+        "Our reading: by 2028 most cloud sources are shared this way rather than copied."
+      ],
+      "sources": [
+        {
+          "t": "Snowflake docs: About Salesforce Data Cloud and Snowflake (zero copy)",
+          "u": "https://docs.snowflake.com/en/user-guide/data-integration/zero-copy/about-salesforce-datacloud"
+        },
+        {
+          "t": "Salesforce: CRM data and Databricks, zero-copy sharing",
+          "u": "https://www.salesforce.com/blog/salesforce-crm-data-databricks-zero-copy-sharing/"
+        },
+        {
+          "t": "Snowflake: zero-copy integrations (SAP, Salesforce, Workday)",
+          "u": "https://www.snowflake.com/en/product/features/zero-copy-integrations/"
+        }
+      ],
+      "cam": [
+        "raw_crm",
+        "raw_hr",
+        "crm_opp",
+        "hr_worker"
+      ],
+      "key": "raw_crm",
+      "ops": [
+        {
+          "op": "ghost",
+          "ids": [
+            "raw_crm",
+            "raw_hr"
+          ]
+        },
+        {
+          "op": "restyle",
+          "into": [
+            "raw_crm",
+            "raw_hr"
+          ],
+          "style": "shared"
+        },
+        {
+          "op": "tag",
+          "at": "raw_crm",
+          "before": "CRM and HR copied every night",
+          "after": "CRM and HR shared, no copy"
+        }
+      ]
+    },
+    {
+      "id": "open",
+      "n": "Open tables underneath",
+      "year": 2025,
+      "says": "The warehouse keeps its tables in an open format that any engine can read. So the data-science notebooks use the very same tables instead of exporting their own copy.",
+      "seen": [
+        "The open table format Apache Iceberg reached its v3 spec in 2025.",
+        "In a vendor survey, 63% of companies said most of their analytics already runs on open tables (lakehouse), up from 55% in 2024.",
+        "In another vendor survey, 79% of data leaders plan to move their remaining data to Iceberg within a year."
+      ],
+      "projected": [
+        "Our reading: by 2028 open tables are the default under most warehouses."
+      ],
+      "sources": [
+        {
+          "t": "Dremio survey, Dec 2025 (BigDATAwire)",
+          "u": "https://www.hpcwire.com/bigdatawire/this-just-in/dremio-survey-agentic-analytics-and-ai-driven-decision-making-are-top-priorities-for-2026/"
+        },
+        {
+          "t": "Ryft industry study, Feb 2026 (Business Wire)",
+          "u": "https://www.businesswire.com/news/home/20260219501242/en/Ryft-Publishes-New-Industry-Study-Finding-Apache-Iceberg-Now-Core-to-Modern-Enterprise-Data-Platforms"
+        },
+        {
+          "t": "Snowflake: Iceberg Summit 2026 recap",
+          "u": "https://www.snowflake.com/en/blog/engineering/iceberg-summit-2026-recap-v4-spec/"
+        }
+      ],
+      "cam": [
+        "m_rev",
+        "m_prod",
+        "raw_tl",
+        "ds"
+      ],
+      "key": "ds",
+      "ops": [
+        {
+          "op": "slab",
+          "id": "iceberg",
+          "over": "dw",
+          "below": true,
+          "n": "Open table format",
+          "sub": "any engine reads the same tables"
+        },
+        {
+          "op": "node",
+          "id": "ds",
+          "n": "Data-science notebooks",
+          "sub": "demand model",
+          "near": "m_rev",
+          "dx": 36,
+          "dy": 52,
+          "shape": "engine"
+        },
+        {
+          "op": "link",
+          "a": "m_rev",
+          "b": "ds",
+          "style": "shared"
+        },
+        {
+          "op": "link",
+          "a": "m_prod",
+          "b": "ds",
+          "style": "shared"
+        }
+      ]
+    },
+    {
+      "id": "semantic",
+      "n": "One set of definitions",
+      "year": 2026,
+      "says": "\"Net revenue\" is now defined once, right next to the data. Pigment, the notebooks and any assistant read that one definition, so the numbers agree wherever you look.",
+      "seen": [
+        "Snowflake, Salesforce, dbt Labs and others launched a shared standard for metric definitions in September 2025; version 1.0 came out in January 2026 and it is now the Apache project Ossie.",
+        "dbt's metric engine (MetricFlow) is now open source."
+      ],
+      "projected": [
+        "Our reading: by 2027 planning tools read their actuals through these shared definitions."
+      ],
+      "sources": [
+        {
+          "t": "Snowflake press release: Open Semantic Interchange, Sep 2025",
+          "u": "https://snowflake.com/en/news/press-releases/snowflake-salesforce-dbt-labs-and-more-revolutionize-data-readiness-for-ai-with-open-semantic-interchange-initiative"
+        },
+        {
+          "t": "Apache Ossie (incubating), the new name for Open Semantic Interchange",
+          "u": "https://ossie.apache.org/updates/ossie-enters-apache-incubator/"
+        },
+        {
+          "t": "dbt Labs: the OSI spec updates",
+          "u": "https://www.getdbt.com/blog/the-osi-spec-updates"
+        }
+      ],
+      "cam": [
+        "m_rev",
+        "tSales",
+        "def_rev"
+      ],
+      "key": "def_rev",
+      "ops": [
+        {
+          "op": "slab",
+          "id": "sem",
+          "over": "dw",
+          "dz": 30,
+          "n": "Shared definitions",
+          "sub": "semantic layer"
+        },
+        {
+          "op": "node",
+          "id": "def_rev",
+          "n": "Net revenue",
+          "sub": "defined once",
+          "near": "m_rev",
+          "dz": 30,
+          "dx2": 36,
+          "dy2": 0,
+          "shape": "flat"
+        },
+        {
+          "op": "link",
+          "a": "m_rev",
+          "b": "def_rev",
+          "style": "shared"
+        },
+        {
+          "op": "link",
+          "a": "def_rev",
+          "b": "tSales",
+          "style": "shared"
+        },
+        {
+          "op": "link",
+          "a": "def_rev",
+          "b": "ds",
+          "style": "shared"
+        }
+      ]
+    },
+    {
+      "id": "reads",
+      "n": "Planning reads the warehouse",
+      "year": 2026,
+      "says": "The marketplace file that used to be e-mailed in each month now lands in the warehouse like everything else. Pigment reads its actuals from the warehouse when it needs them, instead of waiting for a nightly import.",
+      "seen": [
+        "Pigment has a Snowflake connector that pulls any query into a block.",
+        "Workday Adaptive Planning connects to Snowflake (2025) and Databricks (2026); IBM Planning Analytics added warehouse data sources in 2026."
+      ],
+      "projected": [
+        "Our reading: by 2027 planning tools read the warehouse in place, with no import step."
+      ],
+      "sources": [
+        {
+          "t": "Pigment knowledge base: Connect Pigment with Snowflake",
+          "u": "https://kb.pigment.com/docs/connect-snowflake"
+        },
+        {
+          "t": "Workday Adaptive Planning 2026R2: Databricks support for Cloud Data Connect",
+          "u": "https://doc.workday.com/adaptive-planning/en-us/what-s-new/releases/2026r2-release-notes/databricks-support-for-cloud-data-connect-and-desi.html"
+        },
+        {
+          "t": "IBM community: Planning Analytics Data Sources, Jul 2026",
+          "u": "https://community.ibm.com/community/user/blogs/stuart-king1/2026/07/23/accelerate-data-connectivity-in-planning-analytics"
+        }
+      ],
+      "cam": [
+        "x_amz",
+        "tSales",
+        "m_rev",
+        "mkt"
+      ],
+      "key": "mkt",
+      "ops": [
+        {
+          "op": "ghost",
+          "ids": [
+            "x_amz"
+          ]
+        },
+        {
+          "op": "tag",
+          "at": "x_amz",
+          "before": "e-mailed each month",
+          "after": "now in the warehouse"
+        },
+        {
+          "op": "node",
+          "id": "mkt",
+          "n": "MARKETPLACE_SALES",
+          "sub": "lands like the rest",
+          "near": "raw_camp",
+          "dx": 0,
+          "dy": 26,
+          "shape": "table"
+        },
+        {
+          "op": "link",
+          "a": "mkt",
+          "b": "m_rev",
+          "style": "live"
+        },
+        {
+          "op": "restyle",
+          "pairs": [
+            [
+              "m_rev",
+              "tSales"
+            ]
+          ],
+          "style": "live"
+        },
+        {
+          "op": "restyle",
+          "pairs": [
+            [
+              "x_amz",
+              "tSales"
+            ]
+          ],
+          "style": "none"
+        },
+        {
+          "op": "tag",
+          "at": "tSales",
+          "before": "imported nightly",
+          "after": "reads the warehouse",
+          "proj": true
+        }
+      ]
+    },
+    {
+      "id": "live",
+      "n": "From nightly to live",
+      "year": 2027,
+      "says": "Orders and invoices used to arrive once a night. Now each change flows in as it happens, so this morning's sales are in the forecast by lunchtime.",
+      "seen": [
+        "Warehouses now stream changes straight from the systems that record them (for example Snowflake Openflow), and offer operational databases beside the warehouse (Snowflake Postgres, Databricks Lakebase)."
+      ],
+      "projected": [
+        "Gartner predicts that by 2028, 70% of finance functions will use AI on real-time data to decide on operational costs and cash.",
+        "Our reading: by 2027 nightly loads are the exception for core sales data."
+      ],
+      "sources": [
+        {
+          "t": "Snowflake engineering blog: real-time change data capture with Openflow",
+          "u": "https://www.snowflake.com/en/engineering-blog/real-time-change-data-capture-openflow"
+        },
+        {
+          "t": "The Register: Snowflake plugs PostgreSQL into its AI Data Cloud, Feb 2026",
+          "u": "https://www.theregister.com/2026/02/03/snowflake_postgresql_ai_data/"
+        },
+        {
+          "t": "Gartner: Finance 2030, the forces shaping the future of finance",
+          "u": "https://www.gartner.com/en/finance/trends/future-of-finance"
+        }
+      ],
+      "cam": [
+        "ns_so",
+        "ns_inv",
+        "raw_tl",
+        "m_rev",
+        "tSales"
+      ],
+      "key": "raw_tl",
+      "ops": [
+        {
+          "op": "restyle",
+          "into": [
+            "raw_tl",
+            "raw_item",
+            "raw_cust",
+            "raw_fx"
+          ],
+          "style": "live"
+        },
+        {
+          "op": "tag",
+          "at": "raw_tl",
+          "before": "loads at 2 a.m.",
+          "after": "every change, as it happens"
+        }
+      ]
+    },
+    {
+      "id": "out",
+      "n": "Data flows back out",
+      "year": 2027,
+      "says": "Data now flows back down. The plan's targets and each account's outlook are written into the CRM, so Rosa sees them in the tool she already works in, with nothing re-typed.",
+      "seen": [
+        "Tools that push warehouse data back into the CRM and other apps (reverse ETL) are mainstream; Fivetran bought one of them, Census, in May 2025."
+      ],
+      "projected": [
+        "Our reading: by 2028 the warehouse is the hub that feeds the operational apps, not just reports."
+      ],
+      "sources": [
+        {
+          "t": "TDWI: Reverse ETL, May 2026",
+          "u": "https://tdwi.org/blogs/data-101/2026/05/reverse-etl.aspx"
+        },
+        {
+          "t": "Rework: Hightouch alternatives (Fivetran and Census, 2026)",
+          "u": "https://resources.rework.com/tools/customer-data/best-hightouch-alternatives"
+        }
+      ],
+      "cam": [
+        "m_rev",
+        "crm_acct",
+        "crm_opp",
+        "acct_out",
+        "plan_t"
+      ],
+      "key": "acct_out",
+      "ops": [
+        {
+          "op": "node",
+          "id": "acct_out",
+          "n": "ACCOUNT_OUTLOOK",
+          "sub": "per customer",
+          "near": "m_camp",
+          "dx": 0,
+          "dy": 26,
+          "shape": "table"
+        },
+        {
+          "op": "node",
+          "id": "plan_t",
+          "n": "PLAN_TARGETS",
+          "sub": "from Pigment",
+          "near": "m_camp",
+          "dx": 36,
+          "dy": 52,
+          "shape": "table"
+        },
+        {
+          "op": "link",
+          "a": "m_rev",
+          "b": "acct_out",
+          "style": "live"
+        },
+        {
+          "op": "link",
+          "a": "p_net_revenue_usd",
+          "b": "plan_t",
+          "style": "out"
+        },
+        {
+          "op": "link",
+          "a": "acct_out",
+          "b": "crm_acct",
+          "style": "out"
+        },
+        {
+          "op": "link",
+          "a": "plan_t",
+          "b": "crm_opp",
+          "style": "out"
+        },
+        {
+          "op": "link",
+          "a": "crm_acct",
+          "b": "p:rosa",
+          "style": "out"
+        }
+      ]
+    },
+    {
+      "id": "plug",
+      "n": "One plug for agents",
+      "year": 2027,
+      "says": "Instead of a custom integration between every pair of tools, each system offers one standard plug for AI agents. Agents reach the CRM, the warehouse and Pigment through the same plug, with the same permissions.",
+      "seen": [
+        "The Model Context Protocol (MCP) is the common plug: Snowflake, Salesforce, dbt and Pigment all offer MCP servers. This drawing was itself read through them.",
+        "Forrester predicted that in 2026, 30% of enterprise app vendors would launch their own MCP servers."
+      ],
+      "projected": [
+        "Our reading: by 2027 most business apps offer this plug, and point-to-point integrations shrink."
+      ],
+      "sources": [
+        {
+          "t": "Forrester: Predictions 2026, enterprise software",
+          "u": "https://forrester.com/blogs/predictions-2026-ai-agents-changing-business-models-and-workplace-culture-impact-enterprise-software"
+        },
+        {
+          "t": "Snowflake: MCP",
+          "u": "https://www.snowflake.com/en/artificial-intelligence/infrastructure/mcp/"
+        },
+        {
+          "t": "TechTarget: One year of MCP, support a must for data management vendors",
+          "u": "https://www.techtarget.com/searchdatamanagement/feature/One-year-of-MCP-Support-a-must-for-data-management-vendors"
+        }
+      ],
+      "cam": [
+        "crm_acct",
+        "ns_so",
+        "hr_worker",
+        "m_rev",
+        "tSales",
+        "riser"
+      ],
+      "key": "riser",
+      "ops": [
+        {
+          "op": "gone",
+          "a": "crm_acct",
+          "b": "board",
+          "lab": "custom script"
+        },
+        {
+          "op": "gone",
+          "a": "hr_worker",
+          "b": "dVer",
+          "lab": "custom script"
+        },
+        {
+          "op": "gone",
+          "a": "ns_so",
+          "b": "frame",
+          "lab": "custom script"
+        },
+        {
+          "op": "riser",
+          "id": "riser",
+          "n": "Agent plug (MCP)",
+          "sub": "one standard connector",
+          "taps": [
+            "crm_acct",
+            "ns_so",
+            "hr_worker",
+            "m_rev",
+            "tSales"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "agents",
+      "n": "Agents join the planning team",
+      "year": 2028,
+      "says": "Agents now do the first pass: one rolls the forecast, one drafts the variance notes, one tries scenarios. Priya reviews their work and Maya approves it, so people keep the decisions.",
+      "seen": [
+        "Pigment's Analyst Agent has been available to all customers since September 2025; its Modeler Agent launched in March 2026.",
+        "Gartner predicted that by the end of 2026, up to 40% of enterprise apps would include task-specific agents, up from under 5% in 2025."
+      ],
+      "projected": [
+        "Gartner predicts that by 2030 at least 15% of day-to-day finance decisions will be made autonomously.",
+        "Our reading: by 2028 a forecast agent and a variance agent are normal members of an FP&A team."
+      ],
+      "sources": [
+        {
+          "t": "Pigment: Analyst Agent launch, Sep 2025",
+          "u": "https://www.pigment.com/newsroom/analyst-agent-launch"
+        },
+        {
+          "t": "Pigment: Modeler Agent",
+          "u": "https://pigment.com/ai/modeler-agent"
+        },
+        {
+          "t": "Gartner: 40% of enterprise apps will feature task-specific AI agents by 2026 (Aug 2025)",
+          "u": "https://www.gartner.com/en/newsroom/press-releases/2025-08-26-gartner-predicts-40-percent-of-enterprise-apps-will-feature-task-specific-ai-agents-by-2026-up-from-less-than-5-percent-in-2025"
+        },
+        {
+          "t": "Gartner: Finance 2030",
+          "u": "https://www.gartner.com/en/finance/trends/future-of-finance"
+        }
+      ],
+      "cam": [
+        "p:priya",
+        "p:maya",
+        "a_fc",
+        "a_var",
+        "a_sc",
+        "p_unit_growth_pct",
+        "frame"
+      ],
+      "key": "a_var",
+      "ops": [
+        {
+          "op": "agent",
+          "id": "a_fc",
+          "n": "Forecast agent",
+          "sub": "rolls the forecast",
+          "near": "p:priya",
+          "dx": -64,
+          "dy": 44
+        },
+        {
+          "op": "agent",
+          "id": "a_var",
+          "n": "Variance agent",
+          "sub": "drafts the notes",
+          "near": "p:priya",
+          "dx": 0,
+          "dy": 58
+        },
+        {
+          "op": "agent",
+          "id": "a_sc",
+          "n": "Scenario agent",
+          "sub": "tries what-ifs",
+          "near": "p:priya",
+          "dx": 64,
+          "dy": 44,
+          "proj": true
+        },
+        {
+          "op": "link",
+          "a": "a_fc",
+          "b": "p_unit_growth_pct",
+          "style": "live"
+        },
+        {
+          "op": "link",
+          "a": "a_fc",
+          "b": "dVer",
+          "style": "live"
+        },
+        {
+          "op": "link",
+          "a": "a_var",
+          "b": "frame",
+          "style": "live"
+        },
+        {
+          "op": "link",
+          "a": "a_sc",
+          "b": "p_price_change_pct",
+          "style": "live",
+          "proj": true
+        },
+        {
+          "op": "link",
+          "a": "a_fc",
+          "b": "riser",
+          "style": "shared"
+        },
+        {
+          "op": "tag",
+          "at": "p:priya",
+          "before": "rolls the forecast, writes the notes",
+          "after": "reviews the agents' work"
+        },
+        {
+          "op": "tag",
+          "at": "p:maya",
+          "before": "approves the forecast",
+          "after": "still approves"
+        }
+      ]
+    }
+  ]
+}

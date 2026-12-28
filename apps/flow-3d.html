@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data flow in 3D</title>
+<meta name="claude:search" content="A 3D scale model of a data platform with real rows on it. Twelve sample deals travel from the CRM through raw, staging and marts into a Pigment model, where they become cells on a board. Scrub the run, follow one deal, break a test, switch between nightly batch and streaming, and click any block to see what feeds it.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Roboto+Mono:wght@400;500&display=swap">
+<style>
+:root{--bg:#F0EBE1;--surface:#FBF8F3;--raise:#FDFBF7;--sunk:#E8E1D4;--ink:#1F1E1D;--ink-2:#3D3A35;--mut:#655F55;--faint:#857E72;--line:#DCD4C5;--accent:#B04F2B;--accent-soft:#F2DDD0;--accent-ink:#FFFDF9;--ok:#2F6B3F;--bad:#A8322B;--shadow:0 1px 2px rgba(31,30,29,.06),0 10px 28px -14px rgba(61,48,32,.28);--mono:"Roboto Mono",ui-monospace,Menlo,monospace}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}
+button{background:var(--raise);border:1px solid var(--line);border-radius:8px;padding:0 13px;min-height:36px;cursor:pointer;font-size:13px}
+button:hover{border-color:var(--faint)}button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:8px}
+button.on{background:var(--ink);border-color:var(--ink);color:var(--surface)}
+button.warn.on{background:var(--bad);border-color:var(--bad)}
+#app{position:fixed;inset:0;display:flex;flex-direction:column}
+header{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:11px 18px;border-bottom:1px solid var(--line);background:var(--surface);z-index:3}
+h1{font-size:18px;line-height:1.2;margin:0;letter-spacing:-.01em}
+header p{margin:1px 0 0;color:var(--mut);font-size:13px}
+.ctl{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
+.seg{display:inline-flex}.seg button:first-child{border-radius:8px 0 0 8px}.seg button:last-child{border-radius:0 8px 8px 0;border-left:0}
+#stage{position:relative;flex:1;overflow:hidden}
+#stage canvas{display:block;touch-action:none}
+#labels{position:absolute;inset:0;pointer-events:none;z-index:1;overflow:hidden}
+.lbl{pointer-events:auto;cursor:pointer;font-size:12.5px;font-weight:600;line-height:1.3;white-space:nowrap;text-shadow:0 0 3px var(--bg),0 0 3px var(--bg),0 0 6px var(--bg),0 0 9px var(--bg);transition:opacity .3s;padding:2px 4px}
+.lbl small{display:block;font-weight:400;color:var(--mut);font-size:11.5px}
+.lbl:hover,.lbl.sel{color:var(--accent)}
+.lbl.hid{opacity:0;pointer-events:none}
+.lbl.away{opacity:.3}
+.lbl.stale small{color:var(--bad)}
+.lbl.blk{font-size:11.5px;font-weight:500;display:flex;gap:5px;align-items:center}
+.lbl.blk i{width:7px;height:7px;border-radius:2px;flex:none}
+.lbl.val{font:500 11.5px/1.2 var(--mono);pointer-events:none;color:var(--ink-2)}
+.lbl.val.me{color:var(--accent);font-weight:600}
+.lbl.chip,.lbl.blk,.lbl.val{background:rgba(253,251,247,.9);border-radius:5px;padding:2px 7px;text-shadow:none}.lbl.r{text-align:right}
+#panel{position:absolute;top:14px;right:14px;width:320px;max-height:calc(100% - 110px);overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px 18px;z-index:3;box-shadow:var(--shadow)}
+#panel[hidden],#cap[hidden]{display:none}
+#panel h2{font-size:17px;margin:0 30px 1px 0}#panel .k{color:var(--mut);font-size:12.5px;margin:0 0 10px}
+#panel h3{font-size:12.5px;font-weight:500;color:var(--mut);margin:11px 0 1px}#panel p{margin:0;font-size:13.5px}
+#panel .x{position:absolute;top:10px;right:10px;width:32px;padding:0;min-height:32px}
+.tools{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.tools span{font-size:12px;border:1px solid var(--line);border-radius:5px;padding:1px 7px}
+#cap{position:absolute;left:14px;bottom:88px;width:min(430px,calc(100% - 28px));max-height:calc(100% - 104px);overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 18px;z-index:3;box-shadow:var(--shadow)}
+#cap .step{font-size:12.5px;color:var(--mut)}#cap h2{font-size:17px;line-height:1.25;margin:1px 0 4px}#cap p{margin:0 0 9px;font-size:13.5px;color:var(--ink-2)}
+#cap pre{margin:0 0 9px;font:12px/1.5 var(--mono);background:var(--sunk);border-radius:6px;padding:8px 10px;overflow-x:auto}
+#cap dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0 0 11px;padding-top:9px;border-top:1px solid var(--line);font-size:13px;line-height:1.4}#cap dt{color:var(--mut)}#cap dd{margin:0}
+#cap .nav{display:flex;gap:6px}#cap .nav #cEnd{margin-left:auto}
+#dock{position:absolute;left:14px;right:14px;bottom:14px;z-index:2;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:9px 16px 9px 10px;box-shadow:var(--shadow)}
+#run{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);min-width:78px;font-weight:500}
+.scrub{position:relative}
+.scrub input{width:100%;height:18px;margin:0;accent-color:var(--accent);display:block}
+.scrub div{display:flex;justify-content:space-between;font-size:12px;color:var(--mut)}.scrub div span{flex:0 0 0;display:flex;justify-content:center;white-space:nowrap}.scrub div span:first-child{justify-content:flex-start}.scrub div span:last-child{justify-content:flex-end}.scrub{padding-right:4px}#marks{margin:0 8px;position:relative}#marks span:last-child b{position:absolute;right:0}.scrub div .on{color:var(--ink);font-weight:600}
+#tie{font-size:12.5px;min-width:250px;line-height:1.4;font-variant-numeric:tabular-nums}#tie b{font-weight:600}#tie .ok{color:var(--ok)}#tie .bad{color:var(--bad)}
+#legend{position:absolute;left:18px;top:12px;display:flex;flex-wrap:wrap;gap:2px 14px;font-size:12px;color:var(--mut);z-index:2;max-width:60%;background:rgba(240,235,225,.9);border-radius:6px;padding:3px 8px;margin:-3px -8px}
+#legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
+#fail{position:absolute;inset:0;display:grid;place-items:center;color:var(--mut)}
+@media(max-width:760px){header p{display:none}.ctl{margin-left:0}.ctl{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -18px;padding:2px 18px;max-width:100vw}.ctl button{padding:0 11px;white-space:nowrap;flex:none}.seg{flex:none}#dock{grid-template-columns:auto minmax(0,1fr);gap:4px 12px}#tie{grid-column:1/-1;min-width:0;font-size:12px}.scrub div span{font-size:0}.scrub div .on{font-size:12px}#cap{bottom:118px;max-height:46%;padding:11px 14px}#cap pre{display:none}#panel{left:14px;width:auto;top:auto;bottom:118px;max-height:46%}#legend{max-width:none;right:14px}#stage.cap #legend{display:none}.lbl small{display:none}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div><h1>Data flow in 3D</h1><p>Eleven sample deals travel from the CRM to a board. Every row, bar and total is calculated.</p></div>
+    <div class="ctl">
+      <button id="bTour" type="button">Guided tour</button><button id="bDeal" type="button">Follow one deal</button>
+      <span class="seg" role="group" aria-label="Load schedule"><button id="bBatch" type="button" class="on">Nightly batch</button><button id="bStream" type="button">Streaming</button></span>
+      <button id="bBreak" type="button" class="warn">Break a test</button><button id="bReset" type="button">Reset view</button>
+    </div>
+  </header>
+  <div id="stage">
+    <div id="legend"></div><div id="labels"></div>
+    <aside id="panel" hidden aria-live="polite"></aside><div id="cap" hidden aria-live="polite"></div>
+    <div id="dock"><button id="run" type="button">Pause</button><div class="scrub"><input id="t" type="range" min="0" max="5" step="0.01" value="0" aria-label="Position in the run"><div id="marks"></div></div><div id="tie" role="status"></div></div>
+  </div>
+</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+{
+const $ = (s) => document.querySelector(s), stage = $('#stage');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const nf = (v) => Math.round(v).toLocaleString('en-US');
+const BT = { tx: ['Transaction', '#2E9E80'], dim: ['Dimension', '#3E7FC1'], met: ['Metric', '#7A4FC0'], tab: ['Table', '#C2447F'], board: ['Board', '#3D3A35'] };
+const N = [
+  { id: 'erp', name: 'ERP', sub: 'General ledger', zone: 'src', p: [-36, 1, -10], c: '#ffffff', shape: 'box', mix: { tx: 0.75, dim: 0.25 },
+    what: 'Where actuals are born: journal entries, invoices, the chart of accounts. The system of record for every finance number.', tools: ['NetSuite', 'SAP', 'Oracle'], pig: 'The actuals you import every month close.', fresh: 'Closes monthly, posts daily.' },
+  { id: 'crm', name: 'CRM', sub: 'Pipeline and bookings', zone: 'src', p: [-36, 1, -5], c: '#ffffff', shape: 'box', mix: { tx: 0.6, dim: 0.4 },
+    what: 'Accounts, opportunities, stages and close dates. Sales changes it all day, so it is the noisiest source.', tools: ['Salesforce', 'HubSpot'], pig: 'Bookings and pipeline that drive the revenue plan.', fresh: 'Changes by the minute.' },
+  { id: 'hris', name: 'HRIS', sub: 'People and comp', zone: 'src', p: [-36, 1, 0], c: '#ffffff', shape: 'box', mix: { dim: 0.8, tx: 0.2 },
+    what: 'Employees, positions, departments, salary bands. Sensitive, so it usually lands in a locked schema.', tools: ['Workday', 'BambooHR', 'Rippling'], pig: 'Headcount and the workforce plan.', fresh: 'Daily.' },
+  { id: 'bill', name: 'Billing', sub: 'Subscriptions', zone: 'src', p: [-36, 1, 5], c: '#ffffff', shape: 'box', mix: { tx: 0.85, dim: 0.15 },
+    what: 'Subscriptions, invoices and payments. The source of ARR, churn and expansion.', tools: ['Stripe', 'Zuora', 'Chargebee'], pig: 'ARR roll-forward and cash timing.', fresh: 'Near real time.' },
+  { id: 'app', name: 'Product', sub: 'Usage events', zone: 'src', p: [-36, 1, 10], c: '#ffffff', shape: 'box', mix: { tx: 1 },
+    what: 'Clicks, logins and feature use from the product itself. Huge volume, so it streams instead of syncing in batches.', tools: ['Segment', 'Snowplow', 'app database'], pig: 'Usage drivers for consumption pricing and health scores.', fresh: 'Seconds.' },
+  { id: 'five', name: 'Batch ELT', sub: 'Managed connectors', zone: 'ing', p: [-25, 1.4, -4], c: '#D8D3C8', shape: 'pipe',
+    what: 'Copies tables from each source into the warehouse on a schedule, as they are, without reshaping them. That is the E and L of ELT; the T comes later.', tools: ['Fivetran', 'Airbyte', 'Stitch'], pig: 'Like a scheduled import, except it lands raw copies of everything, not the shape one model needs.', fresh: 'Every 15 minutes to nightly.' },
+  { id: 'kafka', name: 'Stream', sub: 'Event bus', zone: 'ing', p: [-25, 1.4, 8], c: '#D8D3C8', shape: 'pipe',
+    what: 'A log that events are appended to and read from continuously. Used when minutes of delay are too many.', tools: ['Kafka', 'Kinesis', 'Snowpipe Streaming'], pig: 'Rare in planning; matters for usage-based revenue.', fresh: 'Seconds.' },
+  { id: 'raw', name: 'Raw', sub: 'Landed as-is', zone: 'wh', p: [-15, 0.4, 0], c: '#BFE3F7', shape: 'slab',
+    what: 'One schema per source, one table per source table, untouched. Nothing is cleaned here, so you can always rebuild from it.', tools: ['RAW.SALESFORCE', 'RAW.NETSUITE'], pig: 'The CSV export before anyone fixed it.', fresh: 'As fresh as the last load.' },
+  { id: 'stg', name: 'Staging', sub: 'Renamed and typed', zone: 'wh', p: [-8, 1.6, 0], c: '#7FC8F0', shape: 'slab',
+    what: 'One clean view per raw table: columns renamed, types cast, deleted rows dropped, currencies standardised. Tests run here.', tools: ['stg_opportunities', 'stg_gl_entries'], pig: 'The import mappings and helper properties you would otherwise build inside the model.', fresh: 'Rebuilt every dbt run.' },
+  { id: 'mart', name: 'Marts', sub: 'Facts and dimensions', zone: 'wh', p: [-1, 2.8, 0], c: '#29B5E8', shape: 'slab',
+    what: 'Business-ready tables: facts (one row per event, like a booking) joined to dimensions (one row per thing, like an account). This is the contract every consumer reads.', tools: ['fct_bookings', 'dim_account', 'fct_gl'], pig: 'Exactly the shape a list import or metric import wants.', fresh: 'Rebuilt every dbt run.' },
+  { id: 'dbt', name: 'dbt', sub: 'SQL transforms and tests', zone: 'ctl', p: [-8, 8.5, 0], c: '#FF694B', shape: 'oct',
+    what: 'Turns raw into staging into marts with versioned SQL, and tests every model: unique keys, no nulls, values in range. A failed test stops bad data reaching the marts.', tools: ['dbt Core', 'dbt Cloud', 'SQLMesh'], pig: 'Formulas, but upstream, reviewed in Git and shared by every consumer.', fresh: 'Runs when the orchestrator says.' },
+  { id: 'orch', name: 'Orchestrator', sub: 'Runs things in order', zone: 'ctl', p: [-18, 11, 0], c: '#3D3A35', shape: 'ring',
+    what: 'The scheduler. Load the sources, then run dbt, then refresh the consumers, and retry or alert when a step fails. The dashed lines show what it starts.', tools: ['Airflow', 'Dagster', 'dbt Cloud jobs'], pig: 'The import schedule plus the order things recalculate in.', fresh: 'Hourly, nightly, or on an event.' },
+  { id: 'pig', name: 'Planning', sub: 'Pigment model', zone: 'use', p: [15, 0.9, 0], c: '#9207FF', shape: 'pigment', sink: 0.7,
+    what: 'Imports mart tables on a schedule into lists and metrics, then plans on top of them. The plan can be written back to the warehouse so everyone else sees it.', tools: ['Pigment', 'Anaplan', 'Adaptive'], pig: 'This is Pigment. The cells here are the ones Formula Lens walks.', fresh: 'After the next import.' },
+  { id: 'bi', name: 'Dashboards', sub: 'BI and reporting', zone: 'use', p: [7, 1.2, -15], c: '#F01C80', shape: 'bars', sink: 1,
+    what: 'Charts and tables read straight from the marts. Same numbers as the plan because they come from the same table.', tools: ['Looker', 'Tableau', 'Power BI', 'Sigma'], pig: 'The board deck that finally ties to the model.', fresh: 'On every query, or cached.' },
+  { id: 'retl', name: 'Reverse ETL', sub: 'Back to the tools', zone: 'use', p: [15, 1.2, -15], c: '#15B891', shape: 'cone', sink: 0.15,
+    what: 'Pushes modelled data back into operational tools, such as a health score or quota onto the CRM account. Follow the dashed line at the back to the CRM.', tools: ['Hightouch', 'Census'], pig: 'Quotas set in the plan showing up on each rep\'s CRM record.', fresh: 'Every sync.' },
+  { id: 'ai', name: 'AI and ML', sub: 'Agents and forecasts', zone: 'use', p: [23, 1.2, -15], c: '#D97757', shape: 'ico', sink: 1,
+    what: 'Forecasting models and AI assistants that read governed tables instead of guessing from spreadsheets. Claude can query the marts through a connector.', tools: ['Snowflake Cortex', 'Claude', 'Python notebooks'], pig: 'A driver forecast you import as a scenario.', fresh: 'When retrained or asked.' },
+];
+const byId = Object.fromEntries(N.map((n) => [n.id, n]));
+/* data edges carry particles; w = share of traffic, lift = arc height */
+const E = [
+  ['erp', 'five', 1], ['crm', 'five', 1], ['hris', 'five', 1], ['bill', 'five', 0.6], ['bill', 'kafka', 0.4], ['app', 'kafka', 1],
+  ['five', 'raw', 1], ['kafka', 'raw', 1], ['raw', 'stg', 1], ['stg', 'mart', 1],
+  ['mart', 'pig', 0.36], ['mart', 'bi', 0.28], ['mart', 'retl', 0.14], ['mart', 'ai', 0.22],
+  ['retl', 'crm', 1, 14], ['pig', 'raw', 1, -0.1],
+].map(([a, b, w, lift]) => ({ a, b, w, lift }));
+const CTRL = [['orch', 'five'], ['orch', 'kafka'], ['orch', 'dbt'], ['dbt', 'raw'], ['dbt', 'stg'], ['dbt', 'mart'], ['orch', 'pig']];
+const PB = [
+  { id: 'b-txb', n: 'Bookings lines', t: 'tx', x: -7, z: -3.6, what: 'One row per booking from fct_bookings: date, account, product, amount. Imported on a schedule; nothing is aggregated yet.', from: 'Marts (fct_bookings)' },
+  { id: 'b-txg', n: 'GL entries', t: 'tx', x: -7, z: -0.6, what: 'One row per journal line from fct_gl: account, department, month, amount. Actuals for the P&L.', from: 'Marts (fct_gl)' },
+  { id: 'b-txe', n: 'Employees', t: 'tx', x: -7, z: 2.4, what: 'One row per person and month from the HRIS mart: department, role, start date, salary band.', from: 'Marts (dim_employee)' },
+  { id: 'b-txs', n: 'Subscriptions', t: 'tx', x: -7, z: 5.4, what: 'One row per subscription change: new, expansion, churn, with dates and amounts. Drives the ARR roll-forward.', from: 'Marts (fct_subscriptions)' },
+  { id: 'b-dm', n: 'Month', t: 'dim', x: -4.4, z: -5.8, what: 'The calendar: months that roll up to quarters and years. Every metric here is broken down by it.', from: 'Built in Pigment' },
+  { id: 'b-dr', n: 'Region', t: 'dim', x: -2, z: -5.8, what: 'Regions that roll up to theatres. Comes from dim_account so it matches the CRM.', from: 'Marts (dim_account)' },
+  { id: 'b-ds', n: 'Segment', t: 'dim', x: 0.4, z: -5.8, what: 'Enterprise, mid-market, SMB. A property of each account.', from: 'Marts (dim_account)' },
+  { id: 'b-da', n: 'Account', t: 'dim', x: 2.8, z: -5.8, what: 'One item per customer account, with region and segment as properties.', from: 'Marts (dim_account)' },
+  { id: 'b-dp', n: 'Product', t: 'dim', x: 5.2, z: -5.8, what: 'Products and the product lines they belong to.', from: 'Marts (dim_product)' },
+  { id: 'b-dd', n: 'Department', t: 'dim', x: 7.6, z: -5.8, what: 'Cost centres, used by headcount and opex.', from: 'Marts (dim_department)' },
+  { id: 'b-mb', n: 'Bookings', t: 'met', x: -2.6, z: -2.1, h: [0.4, 0.55, 0.5, 0.7, 0.65, 0.8, 0.75, 0.9, 0.6, 0.85, 0.7, 1], what: 'Bookings lines summed by Month, Region and Segment. The cell the one-deal walk lands in.', from: 'Bookings lines, Month, Region, Segment' },
+  { id: 'b-ma', n: 'ARR', t: 'met', x: 0.6, z: -2.1, h: [0.5, 0.52, 0.56, 0.6, 0.63, 0.66, 0.7, 0.74, 0.78, 0.8, 0.85, 0.9], what: 'Annual recurring revenue rolled forward month by month: opening + new + expansion − churn.', from: 'Subscriptions, Month, Account' },
+  { id: 'b-mr', n: 'Revenue', t: 'met', x: 3.8, z: -2.1, h: [0.45, 0.5, 0.48, 0.6, 0.62, 0.66, 0.7, 0.72, 0.68, 0.8, 0.84, 0.88], what: 'Actuals from GL entries, then forecast from ARR and bookings for future months.', from: 'GL entries, ARR, Bookings' },
+  { id: 'b-mh', n: 'Headcount', t: 'met', x: -2.6, z: 1.9, h: [0.3, 0.32, 0.36, 0.4, 0.42, 0.45, 0.5, 0.52, 0.55, 0.6, 0.6, 0.62], what: 'People by Department and Month, counted from Employees plus planned hires.', from: 'Employees, Department, Month' },
+  { id: 'b-mo', n: 'Opex', t: 'met', x: 0.6, z: 1.9, h: [0.5, 0.48, 0.55, 0.52, 0.58, 0.6, 0.57, 0.62, 0.66, 0.64, 0.7, 0.72], what: 'Operating expense by Department and Month: GL actuals, then headcount × cost per head for the plan.', from: 'GL entries, Headcount, Department' },
+  { id: 'b-mg', n: 'Gross margin', t: 'met', x: 3.8, z: 1.9, h: [0.6, 0.62, 0.6, 0.65, 0.66, 0.7, 0.68, 0.72, 0.74, 0.73, 0.76, 0.8], what: 'Revenue minus cost of revenue, as a value and a percentage.', from: 'Revenue, Opex' },
+  { id: 'b-tp', n: 'P&L', t: 'tab', x: 8.2, z: -2.1, what: 'Revenue, gross margin, opex and EBITDA side by side by month: the table finance reviews.', from: 'Revenue, Gross margin, Opex' },
+  { id: 'b-tr', n: 'Revenue bridge', t: 'tab', x: 8.2, z: 1.9, what: 'Opening ARR to closing ARR: new, expansion, churn. Explains why the number moved.', from: 'ARR, Bookings' },
+  { id: 'b-bx', n: 'Exec board', t: 'board', x: 2.2, z: 6.8, what: 'The board leaders open: plan against actual, with the tables and charts above. Written back to the warehouse so BI shows the same numbers.', from: 'P&L, Revenue bridge, Headcount' },
+];
+const PBI = Object.fromEntries(PB.map((b) => [b.id, b]));
+const PL = [['b-txb', 'b-mb'], ['b-txs', 'b-ma'], ['b-txg', 'b-mr'], ['b-txe', 'b-mh'], ['b-txg', 'b-mo'], ['b-mb', 'b-mr'], ['b-ma', 'b-mr'], ['b-mr', 'b-mg'], ['b-mh', 'b-mo'], ['b-mo', 'b-mg'],
+  ['b-dm', 'b-mb'], ['b-dr', 'b-mb'], ['b-ds', 'b-mb'], ['b-da', 'b-ma'], ['b-dp', 'b-mr'], ['b-dd', 'b-mo'],
+  ['b-mr', 'b-tp'], ['b-mg', 'b-tp'], ['b-mo', 'b-tp'], ['b-ma', 'b-tr'], ['b-mb', 'b-tr'], ['b-tp', 'b-bx'], ['b-tr', 'b-bx'], ['b-mh', 'b-bx']];
+
+/* ------------------------------------------------------------------ the eleven deals, one of them copied twice
+   Everything counted on this page comes from this list: rows, sums, bar heights and the check. */
+const ACC = { 'Northwind': ['EMEA', 'Enterprise'], 'Harbor & Co': ['EMEA', 'Mid-market'], 'Kestrel': ['Americas', 'Enterprise'], 'Lumen Labs': ['Americas', 'SMB'], 'Pacifica': ['APAC', 'Mid-market'] };
+const D = [
+  ['0061', 'Kestrel', 62000, 'Closed Won', 9], ['0062', 'Harbor & Co', 24000, 'Closed Won', 9], ['0063', 'Pacifica', 31000, 'Closed Won', 10], ['0064', 'Lumen Labs', 9000, 'Closed Won', 10],
+  ['0065', 'Northwind', 48000, 'Closed Won', 11], ['0065', 'Northwind', 48000, 'Closed Won', 11, 'dup'], ['0066', 'Kestrel', 55000, 'Negotiation', 11, 'open'], ['0067', 'Harbor & Co', 30000, 'Closed Won', 11],
+  ['0068', 'Lumen Labs', 12000, 'Closed Won', 11, 'del'], ['0069', 'Kestrel', 70000, 'Closed Won', 12], ['0070', 'Northwind', 40000, 'Proposal', 12, 'open'], ['0071', 'Pacifica', 38000, 'Closed Won', 12],
+].map(([id, acc, amt, stg, m, flag], i) => ({ i, id, acc, amt, stg, m, flag, me: id === '0065' && !flag, reg: ACC[acc][0], seg: ACC[acc][1], day: 3 + ((i * 7) % 25) }));
+const ME = D.find((d) => d.me); ME.day = 28; D.find((d) => d.flag === 'dup').day = 28;
+const REG = ['EMEA', 'Americas', 'APAC'], MON = [9, 10, 11, 12], MN = { 9: 'Sep', 10: 'Oct', 11: 'Nov', 12: 'Dec' };
+const won = D.filter((d) => !d.flag), TOTAL = won.reduce((a, d) => a + d.amt, 0);
+const crmRows = D.filter((d) => d.flag !== 'dup');
+const stgRows = D.filter((d) => d.flag !== 'dup' && d.flag !== 'del');
+const LAST = TOTAL - ME.amt; /* the last good run, before this deal was won */
+
+/* ------------------------------------------------------------------ scene: a matte scale model */
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); }
+catch (e) { stage.insertAdjacentHTML('beforeend', '<div id="fail">3D needs WebGL, which this browser has turned off.</div>'); throw e; }
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; stage.prepend(renderer.domElement);
+const css = new CSS2DRenderer({ element: $('#labels') }), scene = new THREE.Scene(); scene.background = new THREE.Color('#F0EBE1');
+const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 400), DIR = new THREE.Vector3(-0.5, 0.78, 1).normalize();
+const controls = new OrbitControls(camera, renderer.domElement); controls.enableDamping = true; controls.maxPolarAngle = 1.35; controls.minZoom = 0.6; controls.maxZoom = 16;
+scene.add(new THREE.HemisphereLight(0xffffff, 0xE9E0D0, 2.15));
+const sun = new THREE.DirectionalLight(0xfff8ee, 1.55); sun.position.set(-30, 60, 24); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.04; sun.shadow.radius = 5;
+Object.assign(sun.shadow.camera, { left: -56, right: 56, top: 40, bottom: -40, near: 5, far: 140 }); scene.add(sun);
+const M = (c, o) => new THREE.MeshLambertMaterial({ color: c, ...o });
+const mPaper = M('#FFFDF9'), mCard = M('#F8F4EC'), mPlate = M('#EFE8DB'), mStone = M('#DDD4C4'), mInk = M('#4A4640'), mPig = M('#F3F4F6'), mPig2 = M('#E3E5E9'), mGhost = M('#F6F1E8');
+const edgeM = new THREE.LineBasicMaterial({ color: '#CDC3B2' }), edgePg = new THREE.LineBasicMaterial({ color: '#C9CDD4' });
+const pick = [], UNIT = new THREE.BoxGeometry(1, 1, 1), EDGE = new THREE.EdgesGeometry(UNIT);
+function box(w, h, d, x, y, z, m, o = {}) { /* y is the underside */
+  const b = new THREE.Mesh(UNIT, m); b.scale.set(w, h, d); b.position.set(x, y + h / 2, z); b.castShadow = o.cast !== false; b.receiveShadow = true; (o.in || scene).add(b);
+  if (o.edge) { const e = new THREE.LineSegments(EDGE, o.edge === 'pg' ? edgePg : edgeM); b.add(e); }
+  if (o.node) { b.userData.node = o.node; b.userData.blk = o.blk; pick.push(b); } return b;
+}
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(500, 500), new THREE.ShadowMaterial({ color: 0x6B5B45, opacity: 0.16 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+
+/* text drawn on the model itself */
+const FONT = '"Roboto Mono",ui-monospace,Menlo,monospace';
+function strip(cols, xs, o = {}) {
+  const W = 1024, H = 60, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+  x.fillStyle = o.bg || '#FFFDF9'; x.fillRect(0, 0, W, H); x.font = (o.w || 500) + ' ' + (o.fs || 29) + 'px ' + (o.f || FONT); x.textBaseline = 'middle';
+  cols.forEach((t, i) => { x.fillStyle = (o.hot === i && o.hotC) || o.fg || '#3D3A35'; x.textAlign = i === o.right ? 'right' : 'left'; x.fillText(t, xs[i] * W, H / 2 + 1); });
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+const face = (tex) => { const m = M('#ffffff', { map: tex, transparent: true }), s = M('#EDE6D9', { transparent: true }); return [s, s, m, s, s, s]; };
+
+/* ------------------------------------------------------------------ the building: one plate per layer, a step up each time */
+const AT = { src: -35, raw: -21, stg: -8.5, mart: 4, pig: 25 }, HY = { src: 0.35, raw: 0.7, stg: 1.3, mart: 1.9, pig: 1.9 };
+const plate = (id, w, d, x, z, h, m, edge) => { const b = box(w, h, d, x, 0, z, m || mPlate, { edge: edge || 1, node: id }); return b; };
+const RW = 8.8, RD = 0.52, GAP = 0.62; /* a row's width, depth and pitch */
+plate('raw', 10.4, 27, AT.raw, 0, HY.raw); plate('stg', 10.4, 27, AT.stg, 0, HY.stg); plate('mart', 10.4, 27, AT.mart, 0, HY.mart); plate('pig', 25, 25, AT.pig, 0, HY.pig, mPig, 'pg');
+/* sources */
+const srcZ = { erp: -11.4, hris: -7.6, crm: 0, bill: 7.6, app: 11.4 };
+Object.entries(srcZ).forEach(([id, z]) => { if (id === 'crm') plate('crm', 10.2, 10, AT.src, z, HY.src); else { plate(id, 10.2, 2.9, AT.src, z, HY.src); for (let k = 0; k < 3; k++) box(8.8, 0.09, 0.52, AT.src, HY.src, z - 0.72 + k * 0.72, mGhost, { edge: 1, cast: false, node: id }); } });
+/* tables from the other sources: same shape, no values shown */
+const ghost = (id, x, z, y, n, w = RW) => { box(w, 0.08, 0.4, x, y, z - (n * 0.55) / 2 - 0.1, mStone, { node: id, cast: false }); for (let k = 0; k < n; k++) box(w, 0.09, 0.44, x, y, z - (n * 0.55) / 2 + 0.45 + k * 0.55, mGhost, { edge: 1, node: id, cast: false }); };
+['raw', 'stg'].forEach((id) => { ghost(id, AT[id], -9.4, HY[id], 7); ghost(id, AT[id], 9.6, HY[id], 7); }); ghost('mart', AT.mart, -9.4, HY.mart, 7);
+/* ingest and dbt sit on the routes, because they are steps, not places */
+const gate = (id, x, z, w, d, h) => { box(w, h, d, x, 0, z, mCard, { edge: 1, node: id }); box(w + 0.02, 0.09, d + 0.02, x, h * 0.62, z, mInk, { cast: false, node: id }); };
+gate('five', -28.1, -1.6, 1.5, 7.4, 1.5); gate('kafka', -28.1, 9.6, 1.5, 5, 1.5); gate('dbt', -14.75, 0, 1, 7, 2.2); gate('dbt', -2.25, 0, 1, 7, 2.8);
+box(3.4, 0.5, 2, -14.75, 0, -19, mCard, { edge: 1, node: 'orch' }); const pend = box(0.34, 0.5, 1.4, -16.2, 0.5, -19, mInk, { node: 'orch' });
+/* the other readers of the marts */
+[['bi', 14], ['retl', 24], ['ai', 34]].forEach(([id, x]) => plate(id, 7, 5, x, -19.5, 0.5));
+box(4.6, 2.7, 0.16, 14, 0.5, -19.9, mPaper, { edge: 1, node: 'bi' }); [0.7, 1.1, 0.9, 1.5, 1.8].forEach((h, i) => box(0.42, h, 0.06, 12.5 + i * 0.75, 0.75, -19.77, mStone, { node: 'bi', cast: false }));
+for (let k = 0; k < 3; k++) { box(4.4 - k * 1.1, 0.4, 2.2, 24 - k * 0.55, 0.5 + k * 0.4, -19.5, mPaper, { edge: 1, node: 'retl' }); }
+for (let k = 0; k < 4; k++) box(4.2, 0.14, 2.8, 34, 0.7 + k * 0.52, -19.5, mPaper, { edge: 1, node: 'ai' });
+
+/* headers and rows */
+const XS = { raw: [0.02, 0.15, 0.4, 0.66, 0.82], stg: [0.02, 0.15, 0.4, 0.66, 0.82], mart: [0.02, 0.2, 0.42, 0.68, 0.98], dim: [0.03, 0.4, 0.68] };
+const top = -3.7, rowZ = (k) => top + 0.75 + k * GAP;
+const head = (x, y, z, cols, xs, o, node, w = RW) => { const m = new THREE.Mesh(UNIT, face(strip(cols, xs, { bg: '#4A4640', fg: '#F6F1E8', fs: 24, ...o }))); m.scale.set(w, 0.1, RD); m.position.set(x, y + 0.05, z); m.receiveShadow = true; m.userData.node = node; pick.push(m); scene.add(m); };
+head(AT.src, HY.src, top, ['ID', 'ACCOUNT', 'STAGE', 'CLOSE', 'AMOUNT'], XS.raw, {}, 'crm'); head(AT.raw, HY.raw, top, ['ID', 'ACCOUNT', 'STAGENAME', 'CLOSE', 'AMOUNT'], XS.raw, {}, 'raw');
+head(AT.stg, HY.stg, top, ['id', 'account', 'stage', 'month', 'amount'], XS.stg, {}, 'stg'); head(AT.mart, HY.mart, top, ['month', 'region', 'segment', 'id', 'amount'], XS.mart, { right: 4 }, 'mart');
+head(AT.mart, HY.mart, 6.2, ['account', 'region', 'segment'], XS.dim, {}, 'mart');
+const texts = [];
+function row(tex, node) { const m = new THREE.Mesh(UNIT, face(tex)); m.scale.set(RW, 0.14, RD); m.castShadow = m.receiveShadow = true; m.userData.node = node; pick.push(m); scene.add(m); return m; }
+Object.entries(ACC).forEach(([a, [r, s]], k) => { const m = row(strip([a, r, s], XS.dim, { fs: 27 }), 'mart'); m.position.set(AT.mart, HY.mart + 0.07, 6.95 + k * GAP); texts.push([m, () => strip([a, r, s], XS.dim, { fs: 27 })]); });
+const look = (d) => { const on = d.id === ME.id; return { bg: on ? '#F2DDD0' : '#FFFDF9', fg: on ? '#8F3F22' : '#3D3A35' }; }; /* both copies of our deal are marked */
+function skins(d) {
+  const o = look(d), date = String(d.m).padStart(2, '0') + '/' + String(d.day).padStart(2, '0'), S = d.stg === 'Closed Won' ? 'won' : 'open';
+  return [strip([d.id, d.acc, d.flag === 'del' ? 'Deleted' : d.stg, date, "'" + d.amt + "'"], XS.raw, o), strip([d.id, d.acc, S, '2026-' + String(d.m).padStart(2, '0'), d.amt + '.00'], XS.stg, { ...o, fs: 27 }), strip(['2026-' + String(d.m).padStart(2, '0'), d.reg, d.seg, d.id, nf(d.amt)], XS.mart, { ...o, right: 4 }), strip([d.id, d.acc, d.flag === 'del' ? 'Deleted' : d.stg, date, d.amt], XS.raw, o)];
+}
+
+/* ------------------------------------------------------------------ the Pigment model: every block on one deck */
+const PX = (b) => AT.pig + b.x * 1.27 - 0.6, PZ = (b) => b.z * 1.5 + 0.7, typeM = Object.fromEntries(Object.entries(BT).map(([k, v]) => [k, M(v[1])]));
+const bars = {}, BH = 78000; let boardTex, boardC;
+PB.forEach((b) => {
+  const g = new THREE.Group(); g.position.set(PX(b), HY.pig, PZ(b)); scene.add(g); b.g = g; const o = { in: g, node: 'pig', blk: b.id }, put = (w, h, d, x, y, z, m, e) => box(w, h, d, x, y, z, m, { ...o, edge: e, cast: h > 0.12 });
+  const base = (w, d) => { put(w, 0.16, d, 0, 0, 0, typeM[b.t]); put(w, 0.2, d, 0, 0.16, 0, mPaper, 'pg'); };
+  if (b.t === 'tx') { base(4, 2.7); if (b.id !== 'b-txb') for (let r = 0; r < 5; r++) put(3.6, 0.05, 0.3, 0, 0.36, -0.95 + r * 0.47, mPig2); b.top = 0.6; b.lz = 1.6; }
+  else if (b.t === 'dim') { base(2.3, 1.5); put(1.7, 0.2, 0.95, 0, 0.36, 0, mPaper, 'pg'); put(1, 0.2, 0.5, 0, 0.56, 0, mPig2, 'pg'); b.top = 0.8; b.lz = -1.2; }
+  else if (b.t === 'met') {
+    base(3.4, 3.1);
+    for (let i = 0; i < 4; i++) for (let k = 0; k < 3; k++) { const real = b.id === 'b-mb', h = real ? 0.05 : 0.15 + b.h[(i + k * 4) % 12] * 1.1; const c = put(0.62, h, 0.62, -1.11 + i * 0.74, 0.36, -0.82 + k * 0.82, real ? M('#8C8578') : mPig2, real ? 0 : 'pg'); if (real) { const key = REG[k] + MON[i]; bars[key] = { c, r: REG[k], m: MON[i], v: 0 }; } }
+    b.top = 0.5; b.lz = 1.85;
+  } else if (b.t === 'tab') { base(3.6, 2.9); for (let i = 0; i < 4; i++) for (let k = 0; k < 4; k++) put(0.76, 0.06, 0.5, -1.27 + i * 0.85, 0.36, -0.98 + k * 0.65, i && k ? mPig2 : mStone); b.top = 0.5; b.lz = 1.8; }
+  else { put(8.4, 0.2, 1, 0, 0, 0, mPig2, 'pg'); boardC = document.createElement('canvas'); boardC.width = 1100; boardC.height = 440; boardTex = new THREE.CanvasTexture(boardC); boardTex.colorSpace = THREE.SRGBColorSpace; boardTex.anisotropy = 8;
+    const f = put(8, 3.2, 0.14, 0, 0.2, 0, mPaper, 'pg'), scr = new THREE.Mesh(new THREE.PlaneGeometry(8, 3.2), new THREE.MeshBasicMaterial({ map: boardTex })); scr.position.set(0, 1.8, 0.08); scr.userData = { node: 'pig', blk: b.id }; pick.push(scr); g.add(scr); b.top = 3.7; b.lz = 0; }
+});
+const PLAN = { 9: 80000, 10: 45000, 11: 60000, 12: 100000 };
+let boardKey = '';
+function drawBoard(val) {
+  const key = MON.map((m) => Math.round(val[m])).join(); if (key === boardKey) return; boardKey = key;
+  const x = boardC.getContext('2d'), tot = MON.reduce((a, m) => a + val[m], 0), pl = MON.reduce((a, m) => a + PLAN[m], 0); x.fillStyle = '#FFFFFF'; x.fillRect(0, 0, 1100, 440);
+  x.textAlign = 'left'; x.fillStyle = '#4B5160'; x.font = '500 30px Inter,sans-serif'; x.fillText('Bookings against plan', 40, 58); x.fillStyle = '#1F1E1D'; x.font = '600 64px Inter,sans-serif'; x.fillText(nf(tot), 40, 136); x.fillStyle = '#4B5160'; x.font = '400 27px Inter,sans-serif'; x.fillText('Plan ' + nf(pl), 40, 180);
+  MON.forEach((m, i) => { const X = 420 + i * 165, k = 260 / 108000, h = val[m] * k, p = PLAN[m] * k; x.fillStyle = '#E3E5E9'; x.fillRect(X, 360 - p, 54, p); x.fillStyle = '#4A4640'; x.fillRect(X + 60, 360 - h, 54, h); x.fillStyle = '#4B5160'; x.font = '400 25px Inter,sans-serif'; x.textAlign = 'center'; x.fillText(MN[m], X + 57, 400); if (val[m]) { x.fillStyle = '#1F1E1D'; x.font = '500 23px Inter,sans-serif'; x.fillText(Math.round(val[m] / 1000) + 'k', X + 87, 350 - h); } });
+  x.strokeStyle = '#C9CDD4'; x.lineWidth = 2; x.beginPath(); x.moveTo(400, 361); x.lineTo(1060, 361); x.stroke(); boardTex.needsUpdate = true;
+}
+
+/* ------------------------------------------------------------------ routes: flat lines with square turns, as on a plan */
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+function path(pts, r = 1) { const c = new THREE.CurvePath(); let p = pts[0]; for (let i = 1; i < pts.length; i++) { const a = pts[i], n = pts[i + 1]; if (!n) { c.add(new THREE.LineCurve3(p, a)); break; } const k = Math.min(r, a.distanceTo(p) / 2, a.distanceTo(n) / 2), u = a.clone().add(p.clone().sub(a).setLength(k)), w = a.clone().add(n.clone().sub(a).setLength(k)); c.add(new THREE.LineCurve3(p, u)); c.add(new THREE.QuadraticBezierCurve3(u, a, w)); p = w; } return c; }
+const lineM = M('#A79E8F'), lineD = M('#A79E8F'), linePg = M('#AEB4BE'), routes = [];
+function route(pts, o = {}) { const c = path(pts, o.r), len = c.getLength(), segs = o.dash ? Math.floor(len / 1.1) : 1; for (let i = 0; i < segs; i++) { const sub = new THREE.CatmullRomCurve3(Array.from({ length: o.dash ? 3 : Math.max(8, Math.ceil(len * 1.5)) }, (_, k, a) => c.getPointAt(Math.min(1, (i + (o.dash ? 0.55 : 1) * (k / ((o.dash ? 3 : Math.max(8, Math.ceil(len * 1.5))) - 1))) / segs)))); const m = new THREE.Mesh(new THREE.TubeGeometry(sub, o.dash ? 4 : Math.ceil(len * 3), o.w || 0.055, 5), o.pg ? linePg : o.dash ? lineD : lineM); scene.add(m); } if (!o.quiet) routes.push({ c, len }); }
+const gy = 0.09;
+[['erp', 'five', -4.4], ['hris', 'five', -3], ['bill', 'five', 1.4], ['bill', 'kafka', 8.4], ['app', 'kafka', 11]].forEach(([a, , z]) => { const z0 = srcZ[a] + (a === 'bill' && z > 5 ? 0.6 : a === 'bill' ? -0.6 : 0); route([V(-29.9, gy, z0), V(-29.4 + (z === -3 ? 0.2 : 0), gy, z0), V(-29.4 + (z === -3 ? 0.2 : 0), gy, z), V(-28.8, gy, z)], { r: 0.4 }); });
+route([V(-29.9, gy, 0), V(-28.8, gy, 0)]); route([V(-27.3, gy, -1.6), V(-26.2, gy, -1.6)]); route([V(-27.3, gy, 9.6), V(-26.2, gy, 9.6)]);
+[[-15.8, -15.25], [-14.25, -13.7], [-3.3, -2.75], [-1.75, -1.2]].forEach(([a, b]) => route([V(a, gy, 0), V(b, gy, 0)]));
+route([V(9.2, gy, 0), V(12.5, gy, 0)]);
+[14, 24, 34].forEach((x) => route([V(9.2, gy, -11), V(10.8, gy, -11), V(10.8, gy, -15.6), V(x, gy, -15.6), V(x, gy, -17)]));
+route([V(24, gy, -22), V(24, gy, -24), V(-41.6, gy, -24), V(-41.6, gy, 0), V(-40.1, gy, 0)], { dash: 1 }); route([V(25, gy, 12.5), V(25, gy, 16.5), V(-21, gy, 16.5), V(-21, gy, 13.5)], { dash: 1 });
+route([V(-16.5, gy, -19), V(-28.1, gy, -19), V(-28.1, gy, -5.3)], { dash: 1, quiet: 1 }); route([V(-14.75, gy, -18), V(-14.75, gy, -3.5)], { dash: 1, quiet: 1 }); route([V(-13, gy, -19), V(9.4, gy, -19), V(9.4, gy, -13.2), V(12, gy, -13.2)], { dash: 1, quiet: 1 });
+/* inside the model: which block reads which */
+const links = PL.map(([a, z]) => { const A = PBI[a], B = PBI[z], y = HY.pig + 0.05, x1 = PX(A), z1 = PZ(A), x2 = PX(B), z2 = PZ(B), off = (PB.indexOf(A) % 5) * 0.16 - 0.3; const pts = A.t === 'dim' ? [V(x1, y, z1), V(x1, y, PZ(A) + 1.5 + off), V(x2 + off, y, PZ(A) + 1.5 + off), V(x2 + off, y, z2)] : Math.abs(z1 - z2) < 0.5 ? [V(x1, y, z1), V(x2, y, z2)] : [V(x1, y, z1 + off), V((x1 + x2) / 2 + off, y, z1 + off), V((x1 + x2) / 2 + off, y, z2 + off), V(x2, y, z2 + off)]; const c = path(pts.filter((p, i) => !i || p.distanceTo(pts[i - 1]) > 0.05), 0.3), m = new THREE.Mesh(new THREE.TubeGeometry(c, 60, 0.035, 5), linePg.clone()); scene.add(m); return { a, z, m }; });
+const NM = 90, marks = new THREE.InstancedMesh(new THREE.BoxGeometry(0.42, 0.05, 0.16), M('#6B6457'), NM); scene.add(marks); const MK = []; { const L = routes.reduce((a, r) => a + r.len, 0); routes.forEach((r) => { const n = Math.max(1, Math.round((r.len / L) * NM)); for (let k = 0; k < n && MK.length < NM; k++) MK.push({ r, t: k / n }); }); marks.count = MK.length; }
+
+/* ------------------------------------------------------------------ the run: T goes 0 CRM, 1 raw, 2 staging, 3 mart, 4 list, 5 cell */
+const S = { T: 0, run: !reduce, stream: false, broken: false, hold: 0 };
+const TX = PBI['b-txb'], MB = PBI['b-mb'], barAt = (d) => { const b = bars[d.reg + d.m]; return V(PX(MB) + b.c.position.x, HY.pig + 0.4, PZ(MB) + b.c.position.z); };
+D.forEach((d) => { d.k0 = crmRows.indexOf(d.flag === 'dup' ? ME : d); d.k2 = stgRows.indexOf(d); d.k3 = won.indexOf(d); d.mesh = row(strip(['', '', '', '', ''], XS.raw), 'crm'); d.at = -1; });
+/* loading copies a row, it does not move it: every table keeps its own rows */
+const KEEP = []; D.forEach((d) => [0, 1, 2, 3, 4].forEach((s) => { if ((s === 0 && d.flag === 'dup') || (s === 2 && d.flag === 'del') || (s > 2 && d.flag)) return; const m = row(strip(['', '', '', '', ''], XS.raw), ['crm', 'raw', 'stg', 'mart', 'pig'][s]); m.visible = false; if (s === 4) m.userData.blk = 'b-txb'; KEEP.push({ d, s, m }); }));
+const pos = (d, s) => s === 0 ? V(AT.src, HY.src + 0.1, rowZ(d.k0)) : s === 1 ? V(AT.raw, HY.raw + 0.1, rowZ(d.i)) : s === 2 ? V(AT.stg, HY.stg + 0.1, rowZ(d.k2 < 0 ? (S.broken && d.flag === 'dup' ? stgRows.length : d.i) : d.k2)) : s === 3 ? V(AT.mart, HY.mart + 0.1, rowZ(Math.max(0, d.k3))) : s === 4 ? V(PX(TX), HY.pig + 0.42, PZ(TX) - 1.05 + Math.max(0, d.k3) * 0.27) : barAt(d);
+const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2), clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+/* how far one row has got: together in a batch, one after another when streaming */
+const prog = (d) => { const T = S.stream ? clamp(S.T * 2.1 - d.i * 0.5, 0, 5) : S.T; return S.broken ? Math.min(T, 2) : T; };
+const local = (d, T) => { const s = Math.min(4, Math.floor(T)), f = T - s, lag = S.stream ? 0 : (d.i / 12) * 0.42; return [s, ease(clamp((f - 0.04 - lag) / 0.5))]; };
+const SKIN = [3, 0, 1, 2, 2, 2]; /* which look a row has at each stage */
+function pose() {
+  const got = {}, last = S.broken; let nR = 0, nS = 0, nM = 0;
+  D.forEach((d) => {
+    const T = prog(d), stopAt = d.flag === 'del' || (d.flag === 'dup' && !S.broken) ? 1 : d.flag === 'open' ? 2 : 5; let [s, k] = local(d, T); if (T >= 5) { s = 4; k = 1; } d.s0 = s; d.k = k; d.stop = stopAt; if (d.flag !== 'del' && s + k >= 1.95 && (stgRows.includes(d) || S.broken)) nS++;
+    let gone = 0; if (s >= stopAt) { if (s > stopAt) { gone = 1; } else gone = k; s = stopAt; k = 0; }
+    const a = pos(d, s), b = s < 5 ? pos(d, Math.min(5, s + 1)) : a, m = d.mesh; m.position.lerpVectors(a, b, k); m.position.y += Math.sin(k * Math.PI) * 1.5 + gone * 1.1;
+    const w = [RW, RW, RW, RW, 3.7, 0.5], dd = [RD, RD, RD, RD, 0.22, 0.5], q = Math.min(5, s + 1); m.scale.set(w[s] + (w[q] - w[s]) * k, 0.14, dd[s] + (dd[q] - dd[s]) * k);
+    const done = s === 4 ? k : 0, op = (1 - gone) * (done > 0.85 ? (1 - done) / 0.15 : 1); m.visible = op > 0.01 && !(d.flag === 'dup' && s === 0 && k < 0.02); m.material[2].opacity = op; m.material[0].opacity = op; m.castShadow = op > 0.6;
+    const skin = SKIN[Math.min(5, s + (k > 0.5 ? 1 : 0))]; if (d.skin !== skin && d.tex) { d.skin = skin; m.material[2].map = d.tex[skin]; }
+    m.material[2].color.set(S.broken && d.id === '0065' && s + k >= 1.9 ? '#F0B8B0' : '#ffffff'); m.userData.node = ['crm', 'raw', 'stg', 'mart', 'pig', 'pig'][s];
+    if (d.s0 + d.k >= 0.95) nR++; if (!d.flag && s + k >= 2.95) nM++; if (!last && done > 0.85) got[d.reg + d.m] = (got[d.reg + d.m] || 0) + d.amt * clamp((done - 0.85) / 0.15);
+  });
+  KEEP.forEach(({ d, s, m }) => { const old = last && s > 2 && d !== ME; m.visible = old || (s <= d.stop && (d.s0 > s || (d.s0 === s && d.k > 0.02))) || s === 0; if (!m.visible) return; m.position.copy(pos(d, s)); m.position.y -= 0.03; m.scale.set(s === 4 ? 3.7 : RW, 0.12, s === 4 ? 0.22 : RD); });
+  if (last) won.forEach((d) => { if (d !== ME) got[d.reg + d.m] = (got[d.reg + d.m] || 0) + d.amt; });
+  const mon = { 9: 0, 10: 0, 11: 0, 12: 0 }; let tot = 0;
+  Object.values(bars).forEach((b) => { b.v = got[b.r + b.m] || 0; const h = 0.05 + (b.v / BH) * 2.5; b.c.scale.y = h; b.c.position.y = 0.36 + h / 2; b.c.material.color.set(b.r === ME.reg && b.m === ME.m && b.v > ME.amt - 1 && !last ? '#B04F2B' : '#8C8578'); b.o.position.y = 0.36 + h + 0.15; b.d.textContent = b.v >= 1 ? nf(b.v) : ''; b.d.classList.toggle('me', b.r === ME.reg && b.m === ME.m && !last); mon[b.m] += b.v; tot += b.v; });
+  drawBoard(mon); S.n = [nR, nS, nM, tot]; tie();
+}
+let tieKey = '';
+function tie() {
+  const [r, s, m, t] = S.n, key = [r, s, m, Math.round(t), S.broken].join(); if (key === tieKey) return; tieKey = key;
+  $('#tie').innerHTML = '<b>' + r + '</b> row' + (r === 1 ? '' : 's') + ' landed, <b>' + s + '</b> clean, <b>' + m + '</b> booked<br>' + (S.broken ? (s >= stgRows.length + 1 ? '<span class="bad">Test failed: id 0065 appears twice. Pigment keeps ' + nf(LAST) + '</span>' : 'Pigment still shows the last run: ' + nf(LAST)) : 'In Pigment: <b>' + nf(t) + '</b> ' + (Math.abs(t - TOTAL) < 1 ? '<span class="ok">✓ equals closed won in the CRM</span>' : 'of ' + nf(TOTAL)));
+}
+
+/* ------------------------------------------------------------------ labels: plain text, and the less important one gives way */
+const LB = []; const addLabel = (html, cls, p, parent, pri, fn, far, c) => { const d = document.createElement('div'); d.className = 'lbl ' + cls; d.innerHTML = html; if (fn) d.addEventListener('click', (e) => { e.stopPropagation(); fn(); }); const o = new CSS2DObject(d); o.position.copy(p); if (c) o.center.set(...c); parent.add(o); LB.push({ d, o, pri, far: far || 0 }); return { d, o }; };
+const SX = AT.src - 5.5, FZ = 13.9, LP = { erp: [SX, 0.4, srcZ.erp], hris: [SX, 0.4, srcZ.hris], crm: [SX, 0.4, -2.5], bill: [SX, 0.4, srcZ.bill], app: [SX, 0.4, srcZ.app], five: [-28.1, 2, -5.2], kafka: [-28.1, 0, 12.4], raw: [AT.raw - 5, 0, FZ], stg: [AT.stg - 5, 0, FZ], mart: [AT.mart - 5, 0, FZ], dbt: [-14.75, 2.8, -3.4], orch: [-14.75, 1.8, -20], pig: [AT.pig - 12, 0, 12.9], bi: [14, 4.2, -20], retl: [24, 2.4, -20], ai: [34, 3.2, -20] };
+const CEN = { erp: [AT.src, 0, -11], hris: [AT.src, 0, -8], crm: [AT.src, 0, 0], bill: [AT.src, 0, 7], app: [AT.src, 0, 11], five: [-28.1, 0, -1.6], kafka: [-28.1, 0, 9.6], dbt: [-8.5, 0, 0], raw: [AT.raw, 0, 0], stg: [AT.stg, 0, 0], mart: [AT.mart, 0, 1], orch: [-14.75, 0, -17], pig: [AT.pig, 0, 0], bi: [14, 0, -19], retl: [24, 0, -19], ai: [34, 0, -19] };
+N.forEach((n) => { const src = srcZ[n.id] !== undefined, plateL = ['raw', 'stg', 'mart', 'pig'].includes(n.id), chip = ['dbt', 'five'].includes(n.id); n.v = V(...LP[n.id]); const l = addLabel(esc(n.name) + '<small>' + esc(n.sub) + '</small>', src ? 'r' : chip ? 'chip' : '', n.v, scene, plateL || n.id === 'crm' ? 9 : ['bi', 'retl', 'ai', 'dbt', 'five'].includes(n.id) ? 6 : 4, () => select(n.id, true), 0, src ? [1, 0.5] : plateL ? [0, 0] : n.id === 'kafka' ? [0.5, 0] : [0.5, 1]); n.lbl = l.d; });
+PB.forEach((b) => { const l = addLabel('<i style="background:' + BT[b.t][1] + '"></i>' + esc(b.n), 'blk', V(0, b.top, b.lz), b.g, b.id === 'b-mb' || b.id === 'b-bx' ? 5 : 2, () => selectBlock(b.id, true), 1.5); b.lbl = l.d; });
+Object.values(bars).forEach((b) => { const l = addLabel('', 'val', V(b.c.position.x, 1, b.c.position.z), MB.g, 4, null, 3.4, [0.5, 1]); b.d = l.d; b.o = l.o; });
+MON.forEach((m, i) => addLabel(MN[m], 'val', V(-1.11 + i * 0.74, 0.3, 1.75), MB.g, 3, null, 3.4)); REG.forEach((r, k) => addLabel(r, 'val', V(2.4, 0.3, -0.82 + k * 0.82), MB.g, 3, null, 3.4));
+/* table names lie flat on the plate, above their header */
+const flat = (t, x, y, z) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(RW, RD), new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.MultiplyBlending })); const paint = () => { const c = strip([t], [0.02], { bg: '#FFFFFF', fg: '#7A7264', fs: 29 }); m.material.map = c; m.material.needsUpdate = true; }; paint(); m.rotation.x = -Math.PI / 2; m.position.set(x, y + 0.02, z); scene.add(m); flats.push(paint); }, flats = [];
+[['RAW.SALESFORCE.OPPORTUNITY', AT.raw, HY.raw, top - 0.6], ['stg_opportunities', AT.stg, HY.stg, top - 0.6], ['fct_bookings', AT.mart, HY.mart, top - 0.6], ['dim_account', AT.mart, HY.mart, 5.6]].forEach((a) => flat(...a));
+let relAt = 0;
+function declutter(now) { if (now - relAt < 0.12) return; relAt = now; const used = [], z = camera.zoom * ppu / 15.5; [...LB].sort((a, b) => b.pri - a.pri || (b.d.classList.contains('sel') ? 1 : 0)).forEach((l) => { const e = l.d; if (!e.textContent || z < l.far || (l.max && z > l.max)) { e.classList.add('hid'); return; } const r = e.getBoundingClientRect(), hit = !e.classList.contains('sel') && used.some((u) => r.left < u.right + 2 && r.right > u.left - 2 && r.top < u.bottom && r.bottom > u.top); e.classList.toggle('hid', hit); if (!hit) used.push(r); }); }
+
+/* ------------------------------------------------------------------ camera */
+const HOME = { t: V(-2, 0, -3), z: 1 }; let fly = null, touched = false, half = 30, ppu = 15; const VO = { x: 0, y: 0 };
+controls.target.copy(HOME.t); camera.position.copy(HOME.t).addScaledVector(DIR, 140);
+controls.addEventListener('start', () => { touched = true; fly = null; });
+const zoomFor = (z) => (stage.clientWidth < 760 && z > 1 ? Math.max(1, z * (15.5 / ppu) * 0.62) : z);
+function flyTo(t, z, dur = 1.5, dir = DIR) { z = zoomFor(z); if (typeof t === 'string') { const b = PBI[t]; t = b ? [PX(b), HY.pig, PZ(b)] : CEN[t]; } const tgt = Array.isArray(t) ? V(...t) : t.clone(), p = tgt.clone().addScaledVector(dir, 140); if (reduce) { controls.target.copy(tgt); camera.position.copy(p); camera.zoom = z; camera.updateProjectionMatrix(); return; } fly = { t0: controls.target.clone(), t1: tgt, d0: camera.position.clone().sub(controls.target).normalize(), d1: dir, z0: camera.zoom, z1: z, k: 0, dur }; }
+const home = () => flyTo(HOME.t, 1);
+function size() { const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return; renderer.setSize(w, h); css.setSize(w, h); const a = w / h; half = Math.max(27, 49 / a); ppu = h / (2 * half); Object.assign(camera, { left: -half * a, right: half * a, top: half, bottom: -half }); shift(); }
+/* keep what we look at in the middle of the free space, not behind a card */
+function shift(k = 1) { const w = stage.clientWidth, h = stage.clientHeight, small = w < 760, cap = !$('#cap').hidden, pan = !$('#panel').hidden, card = cap ? $('#cap') : pan ? $('#panel') : null; const x = small || !card ? 0 : cap ? -(card.offsetWidth / 2 + 7) : card.offsetWidth / 2 + 7, y = (small ? (card ? card.offsetHeight + 105 : 105) : 74) / 2 - (small ? 20 : 14); VO.x += (x - VO.x) * k; VO.y += (y - VO.y) * k; camera.setViewOffset(w, h, VO.x, VO.y, w, h); }
+new ResizeObserver(size).observe(stage); size();
+
+/* ------------------------------------------------------------------ the two walks */
+const TOUR = [
+  { t: 'The whole platform', s: 'Eleven deals start in the CRM on the left. They land in the warehouse, get cleaned and joined, and end up as bars in the Pigment model on the right. Each layer sits one step higher than the one before it.', at: 'home', T: 0 },
+  { id: 'crm', t: 'Sources', s: 'Each system keeps its own data its own way. We open the CRM. Eleven deals are here. One was deleted and two are not won yet.', at: 'crm', z: 2.9, T: 0 },
+  { id: 'five', t: 'Ingest', s: 'A connector copies the source tables into the warehouse on a schedule. Product events are too many for that, so they stream through an event bus.', at: [-28, 0, 1], z: 2, T: 0.5 },
+  { id: 'raw', t: 'Raw layer', s: 'Twelve rows land for eleven deals, because the connector copied one twice. The amounts are still text, in quotes, and the deleted deal is still here.', at: 'raw', z: 3, T: 1 },
+  { id: 'dbt', t: 'Transform with dbt', s: 'Versioned SQL turns raw into staging: twelve rows become ten, text becomes numbers and dates become months. Tests guard the result.', at: [-14, 0, 0], z: 2.3, T: 2 },
+  { id: 'orch', t: 'The orchestrator', s: 'It runs the steps in order: load, transform, refresh. If one step fails, the ones after it do not start.', at: [-14.75, 0, -13], z: 1.8 },
+  { id: 'mart', t: 'Marts: the contract', s: 'Only won deals become bookings, so ten rows become eight. Region and segment come from the account table below. This is the shape every reader gets.', at: 'mart', z: 2.9, T: 3 },
+  { id: 'pig', t: 'Inside the Pigment model', s: 'The eight rows land in a transaction list on the left. The Bookings metric adds them up by month and region, tables put metrics side by side, and the board is what people open. Click any block to see what feeds it.', at: 'pig', z: 2, T: 5 },
+  { id: 'pig', t: 'Plan, then write back', s: 'The plan goes back to the warehouse along the dashed line in front, so dashboards and AI show plan against actual from the same numbers.', at: [-6, 0, 0], z: 0.82 },
+  { id: 'retl', t: 'Back to the tools', s: 'Reverse ETL pushes modelled numbers, such as quotas and health scores, back into the CRM along the dashed line behind.', at: [-6, 0, -3], z: 0.82 },
+  { t: 'Try breaking it', s: 'Press Break a test. The duplicate gets through, the unique test fails, and everything after staging keeps the last good numbers until you fix it.', at: 'home', T: 5 },
+];
+const DEAL = [
+  { id: 'crm', T: 0, at: 'crm', z: 3.3, t: 'Born in the CRM', s: 'A rep marks an opportunity Closed Won for 48,000.', chg: 'Nothing yet. This is the number everything else must match.', bad: 'A wrong amount typed here is wrong everywhere, because nothing later can know better.', code: '{ "Id": "0065", "Amount": 48000,\n  "StageName": "Closed Won",\n  "CloseDate": "2026-11-28" }' },
+  { id: 'five', T: 0.62, at: [-28, 0, 0], z: 2.5, t: 'Copied by the connector', s: 'The connector copies the row as it is and stamps when it synced. This record was copied twice.', chg: 'One column is added: the time it was copied.', bad: 'The plan keeps showing the last copy. Compare the sync time with the CRM to spot it.', code: '+ _fivetran_synced: 2026-11-28 14:05:12' },
+  { id: 'raw', T: 1, at: 'raw', z: 3.3, t: 'Landed raw', s: 'Our deal is on two rows here. A sum over this table would count 96,000.', chg: 'The amount is now text, so it cannot be added up yet.', bad: 'Nothing is lost. Raw is the copy you rebuild the rest from.', code: "RAW.SALESFORCE.OPPORTUNITY\n  ID 0065   AMOUNT '48000'\n  ID 0065   AMOUNT '48000'" },
+  { id: 'stg', T: 2, at: 'stg', z: 3.3, t: 'Cleaned in staging', s: 'dbt keeps one row for each id, turns the text into a number and the date into a month.', chg: 'Two rows became one. The amount is 48,000 again.', bad: 'If the duplicate got through, the unique test would stop the run here.', code: 'stg_opportunities\n  id 0065   won   2026-11   48000.00\n  ✓ unique  ✓ not_null' },
+  { id: 'mart', T: 3, at: [4, 0, 2], z: 3.1, t: 'Joined in the mart', s: 'The booking is joined to its account, Northwind, so it now knows its region and segment.', chg: 'Region and segment were added. The amount did not change.', bad: 'If the account is missing, the deal has no region and drops out of regional totals.', code: 'fct_bookings joined to dim_account\n  2026-11   EMEA   Enterprise   48,000' },
+  { id: 'pig', blk: 'b-txb', T: 4, at: 'b-txb', z: 5.2, t: 'A row in a Pigment list', s: 'The import loads the eight bookings into a transaction list. Month, region and segment are matched to items in the dimension lists.', chg: 'Text became links to list items. The amount did not change.', bad: 'If a name does not match a list item, the row arrives without it and is missing from that total. Check the import log.', code: 'Bookings lines\n  Nov 26   EMEA   Enterprise   48,000' },
+  { id: 'pig', blk: 'b-mb', T: 5, at: 'b-mb', z: 6.5, t: 'Part of one bar', s: 'The Bookings metric adds the rows up by month and region. Our deal is now inside one bar with another November deal in EMEA.', chg: 'It stopped being a row. 48,000 + 30,000 = 78,000.', bad: 'If the total looks wrong, walk back the same way: bar, list, mart, staging, raw.', code: "'Bookings lines'.Amount[BY SUM:\n  'Bookings lines'.Month, 'Bookings lines'.Region]" },
+  { id: 'pig', blk: 'b-bx', T: 5, at: [24.8, 3, 10], z: 4.6, t: 'On the board', s: 'Leaders see November at 78,000 against a plan of 60,000. All four months add up to 312,000, the same as closed won in the CRM.' , chg: 'Regions were added together for each month.', bad: 'A board shows whatever the last run loaded. Show the load time next to the number.' },
+];
+let mode = null, stepI = 0, playing = false, playT = 0;
+const list = () => (mode === 'tour' ? TOUR : DEAL), andList = (a) => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
+function after(id) { const seen = new Set(), q = [id]; while (q.length) { const x = q.shift(); E.concat(id === 'orch' || id === 'dbt' ? CTRL.map(([a, b]) => ({ a, b })) : []).forEach((e) => { if (e.a === x && !seen.has(e.b) && e.b !== id && !(e.a === 'pig' && e.b === 'raw') && e.b !== 'crm') { seen.add(e.b); q.push(e.b); } }); } return [...seen]; }
+function facts(s) { if (mode === 'deal') return [['What changed', s.chg], ['If it goes wrong', s.bad]]; if (!s.id || (stepI && list()[stepI - 1].id === s.id)) return []; const n = byId[s.id], d = after(s.id), ends = d.filter((x) => ['pig', 'bi', 'retl', 'ai'].includes(x)).map((x) => byId[x].name), out = [['In planning terms', n.pig], ['How fresh', n.fresh]]; if (ends.length) out.push(['If it stops', d.length + ' part' + (d.length > 1 ? 's' : '') + ' after it ' + (d.length > 1 ? 'go' : 'goes') + ' stale, including ' + andList(ends) + '.']); return out; }
+let glideT = null;
+function toT(t) { S.run = false; runBtn(); if (reduce) { S.T = t; glideT = null; } else glideT = { a: S.T > t + 0.01 ? Math.max(0, t - 0.9) : S.T, b: t, k: 0, dur: Math.max(0.6, Math.abs(t - (S.T > t + 0.01 ? Math.max(0, t - 0.9) : S.T)) * 1.9) }; if (glideT) S.T = glideT.a; }
+function caption() {
+  const L = list(), s = L[stepI], F = facts(s), c = $('#cap'); c.hidden = false;
+  c.innerHTML = '<div class="step">' + (mode === 'tour' ? 'Tour' : 'One deal') + ', ' + (stepI + 1) + ' of ' + L.length + '</div><h2>' + esc(s.t) + '</h2><p>' + esc(s.s) + '</p>' + (s.code ? '<pre>' + esc(s.code) + '</pre>' : '') + (F.length ? '<dl>' + F.map(([a, b]) => '<dt>' + esc(a) + '</dt><dd>' + esc(b) + '</dd>').join('') + '</dl>' : '') + '<div class="nav"><button type="button" id="cPrev"' + (stepI ? '' : ' disabled') + '>Back</button><button type="button" id="cNext">' + (stepI === L.length - 1 ? 'Done' : 'Next') + '</button><button type="button" id="cPlay">' + (playing ? 'Pause' : 'Play all') + '</button><button type="button" id="cEnd">Close</button></div>';
+  const by = (i) => { playing = false; go(i); }; $('#cPrev').onclick = () => by(stepI - 1); $('#cNext').onclick = () => by(stepI + 1); $('#cEnd').onclick = stop; $('#cPlay').onclick = () => { playing = !playing; if (playing && stepI === L.length - 1) go(0); else caption(); $('#cPlay').focus(); };
+  const near = s.id ? new Set([s.id, ...E.filter((e) => e.a === s.id || e.b === s.id).flatMap((e) => [e.a, e.b])]) : null; N.forEach((n) => { n.lbl.classList.toggle('away', !!near && !near.has(n.id)); n.lbl.classList.toggle('sel', n.id === s.id); });
+  clearTimeout(playT); if (playing) playT = setTimeout(() => { if (stepI === L.length - 1) { playing = false; caption(); } else go(stepI + 1); }, Math.min(15000, 3000 + c.innerText.split(/\s+/).length * 210));
+}
+function go(i) { const L = list(); if (i < 0) return; if (i >= L.length) return stop(); stepI = i; const s = L[i]; $('#panel').hidden = true; markBlk(s.blk || null); caption(); if (s.T != null) toT(s.T); if (s.at === 'home') home(); else flyTo(s.at, s.z, 1.6); }
+function start(m) { stop(); mode = m; $('#bTour').classList.toggle('on', m === 'tour'); $('#bDeal').classList.toggle('on', m === 'deal'); if (S.broken) breakTest(false); go(0); }
+function stop() { playing = false; clearTimeout(playT); mode = null; $('#cap').hidden = true; $('#bTour').classList.remove('on'); $('#bDeal').classList.remove('on'); N.forEach((n) => n.lbl.classList.remove('sel', 'away')); markBlk(null); }
+
+/* ------------------------------------------------------------------ selection */
+let selId = null;
+const INKPG = new THREE.Color('#AEB4BE'), RUST = new THREE.Color('#B04F2B');
+function markBlk(id) { const near = new Set(id ? [id] : []); links.forEach((l) => { const on = id && (l.a === id || l.z === id); l.m.material.color.copy(on ? RUST : INKPG); if (on) { near.add(l.a); near.add(l.z); } }); PB.forEach((b) => { b.lbl.classList.toggle('sel', b.id === id); b.lbl.classList.toggle('away', !!id && !near.has(b.id)); }); }
+const close = () => { $('#panel').hidden = true; selId = null; N.forEach((n) => n.lbl.classList.remove('sel')); markBlk(null); };
+function show(html) { const p = $('#panel'); p.hidden = false; p.innerHTML = '<button class="x" type="button" aria-label="Close">✕</button>' + html; p.querySelector('.x').onclick = close; p.scrollTop = 0; }
+const H = (t, b) => (b ? '<h3>' + t + '</h3><p>' + esc(b) + '</p>' : '');
+function selectBlock(id, focus) {
+  if (mode) stop(); const b = PBI[id]; selId = 'pig'; N.forEach((n) => n.lbl.classList.remove('sel')); markBlk(id);
+  const real = id === 'b-mb' ? 'EMEA in November: 48,000 + 30,000 = 78,000. All cells: ' + nf(TOTAL) + '.' : id === 'b-txb' ? won.length + ' rows, one for each closed deal.' : '';
+  show('<h2>' + esc(b.n) + '</h2><p class="k">' + esc(BT[b.t][0]) + (b.t === 'dim' || b.t === 'tx' ? ' list' : '') + '</p><p>' + esc(b.what) + '</p>' + H('In this run', real) + (b.t === 'met' && !real ? H('Bar heights', 'Illustrative. Only Bookings is calculated from the deals.') : '') + H('Comes from', b.from) + H('Reads', PL.filter((x) => x[1] === id).map((x) => PBI[x[0]].n).join(', ')) + H('Read by', PL.filter((x) => x[0] === id).map((x) => PBI[x[1]].n).join(', ')));
+  if (focus) flyTo(id, 3.6, 1.1);
+}
+function select(id, focus) {
+  if (mode) stop(); markBlk(null); selId = id; N.forEach((n) => n.lbl.classList.toggle('sel', n.id === id)); if (!id) return close(); const n = byId[id];
+  const st = S.broken && ['stg', 'mart', 'pig', 'bi', 'retl', 'ai'].includes(id) ? (id === 'stg' ? 'The unique test is failing here, so nothing moves on to the marts.' : 'Stale. It still shows the last good run.') : '';
+  show('<h2>' + esc(n.name) + '</h2><p class="k">' + esc(n.sub) + '</p><p>' + esc(n.what) + '</p>' + H('Right now', st) + H('In planning terms', n.pig) + H('How fresh', n.fresh) + H('Gets data from', E.filter((e) => e.b === id).map((e) => byId[e.a].name).join(', ')) + H('Sends data to', E.filter((e) => e.a === id).map((e) => byId[e.b].name).join(', ')) + '<h3>Tools you will see</h3><div class="tools">' + n.tools.map((t) => '<span>' + esc(t) + '</span>').join('') + '</div>');
+  if (focus) flyTo(id, id === 'pig' ? 1.7 : ['raw', 'stg', 'mart', 'crm'].includes(id) ? 2.3 : 2.4, 1.1);
+}
+const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(); let down = null, hoverAt = 0;
+const hitAt = (e) => { const r = renderer.domElement.getBoundingClientRect(); ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(ptr, camera); const h = ray.intersectObjects(pick, false).find((x) => x.object.visible); return h && h.object.userData; };
+renderer.domElement.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener('pointerup', (e) => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return; const h = hitAt(e); if (h && h.blk) selectBlock(h.blk, true); else if (h) select(h.node, true); else if (!mode) close(); });
+renderer.domElement.addEventListener('pointermove', (e) => { if (e.buttons || performance.now() - hoverAt < 60) return; hoverAt = performance.now(); renderer.domElement.style.cursor = hitAt(e) ? 'pointer' : ''; });
+
+/* ------------------------------------------------------------------ controls */
+$('#legend').innerHTML = Object.values(BT).slice(0, 4).map(([t, c]) => '<span><i style="background:' + c + '"></i>' + esc(t) + (t === 'Transaction' ? ' list' : '') + '</span>').join('') + '<span><i style="background:#B04F2B"></i>The deal we follow, 48,000</span>';
+const STOPS = ['CRM', 'Raw', 'Staging', 'Marts', 'Pigment list', 'Board']; $('#marks').innerHTML = STOPS.map((t) => '<span><b style="font-weight:inherit">' + t + '</b></span>').join('');
+const runBtn = () => { $('#run').textContent = S.run ? 'Pause' : S.T >= 5 ? 'Replay' : 'Play'; };
+$('#run').onclick = () => { glideT = null; if (!S.run && S.T >= 4.99) S.T = 0; S.run = !S.run; S.hold = 0; runBtn(); };
+$('#t').oninput = (e) => { glideT = null; S.run = false; S.T = +e.target.value; runBtn(); };
+$('#bTour').onclick = () => (mode === 'tour' ? stop() : start('tour')); $('#bDeal').onclick = () => (mode === 'deal' ? stop() : start('deal'));
+const batch = (b) => { S.stream = !b; $('#bBatch').classList.toggle('on', b); $('#bStream').classList.toggle('on', !b); if (!mode) { S.T = 0; S.run = !reduce; runBtn(); } }; $('#bBatch').onclick = () => batch(true); $('#bStream').onclick = () => batch(false);
+function breakTest(v) { S.broken = v; $('#bBreak').classList.toggle('on', v); $('#bBreak').textContent = v ? 'Fix the test' : 'Break a test'; ['mart', 'pig', 'bi', 'retl', 'ai'].forEach((id) => { byId[id].lbl.classList.toggle('stale', v); byId[id].lbl.querySelector('small').textContent = v ? 'Stale: last good run' : byId[id].sub; }); }
+$('#bBreak').onclick = () => { const v = !S.broken; if (mode) stop(); breakTest(v); S.T = v ? 1 : 2; glideT = null; S.run = !reduce; if (reduce && v) S.T = 3; runBtn(); if (v) { select('stg'); flyTo([AT.stg + 2, 0, 0], 2); } else { close(); home(); } };
+$('#bReset').onclick = () => { stop(); close(); touched = false; home(); };
+addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (mode) stop(); else close(); } if (!mode || e.target.closest?.('input')) return; if (e.key === 'ArrowRight') { playing = false; go(stepI + 1); } else if (e.key === 'ArrowLeft') { playing = false; go(stepI - 1); } });
+
+/* ------------------------------------------------------------------ loop */
+const clock = new THREE.Clock(), mm = new THREE.Matrix4(), qq = new THREE.Quaternion(), one = V(1, 1, 1), X = V(1, 0, 0);
+let seen = '', still = 0, shade = '';
+function frame() {
+  requestAnimationFrame(frame); const dt = Math.min(clock.getDelta(), 0.05), now = clock.elapsedTime;
+  if (fly) { fly.k = Math.min(1, fly.k + dt / fly.dur); const k = ease(fly.k); controls.target.lerpVectors(fly.t0, fly.t1, k); const d = fly.d0.clone().lerp(fly.d1, k).normalize(); camera.position.copy(controls.target).addScaledVector(d, 140); camera.zoom = fly.z0 * (fly.z1 / fly.z0) ** k; camera.updateProjectionMatrix(); if (fly.k >= 1) fly = null; }
+  if (glideT) { glideT.k = Math.min(1, glideT.k + dt / glideT.dur); S.T = glideT.a + (glideT.b - glideT.a) * glideT.k; if (glideT.k >= 1) glideT = null; }
+  else if (S.run) { if (S.T < 5) S.T = Math.min(5, S.T + dt / (S.stream ? 5 : 4.2)); else { S.hold += dt; if (S.hold > 6) { S.hold = 0; S.T = 0; } } }
+  $('#t').value = S.T; const near = Math.round(S.broken ? Math.min(2, S.T) : S.T); [...$('#marks').children].forEach((x, i) => x.classList.toggle('on', i === near)); if (!S.run && $('#run').textContent === 'Pause') runBtn();
+  pose(); pend.rotation.y = -S.T * Math.PI * 0.4;
+  if (!reduce && (S.run || glideT)) MK.forEach((m) => { m.t = (m.t + (dt * 1.6) / m.r.len) % 1; });
+  MK.forEach((m, i) => { const p = m.r.c.getPointAt(m.t), g = m.r.c.getTangentAt(m.t); qq.setFromUnitVectors(X, g); mm.compose(p.setY(p.y + 0.04), qq, one); marks.setMatrixAt(i, mm); }); marks.instanceMatrix.needsUpdate = true;
+  stage.classList.toggle('cap', !$('#cap').hidden); shift(reduce ? 1 : 1 - Math.exp(-dt * 4)); controls.update();
+  /* draw only when something changed, so a still picture costs nothing */
+  const key = [S.T, S.broken, S.stream, camera.zoom, VO.x, VO.y, ...camera.position.toArray(), ...controls.target.toArray(), stage.clientWidth, stage.clientHeight].map((x) => (typeof x === 'number' ? x.toFixed(3) : x)).join() + mode + stepI + selId; if (key !== seen) { seen = key; still = 0; } else if (++still > 40 && still % 60) return;
+  const moved = S.T + '|' + S.broken + S.stream; renderer.shadowMap.autoUpdate = false; if (moved !== shade || still < 3) { shade = moved; renderer.shadowMap.needsUpdate = true; }
+  renderer.render(scene, camera); css.render(scene, camera); declutter(now);
+}
+const paintRows = () => { D.forEach((d) => { d.tex = skins(d); d.skin = -1; }); KEEP.forEach(({ d, s, m }) => { m.material[2].map = d.tex[SKIN[s]]; m.material[2].needsUpdate = true; }); };
+paintRows(); frame();
+if (document.fonts) Promise.all(['500 29px "Roboto Mono"', '600 64px Inter'].map((f) => document.fonts.load(f))).then(() => { paintRows(); texts.forEach(([m, f]) => { m.material[2].map = f(); }); flats.forEach((f) => f()); boardKey = ''; }).catch(() => {});
+window.flowState = S; if (location.hash === '#tour') start('tour'); if (location.hash === '#deal') start('deal');
+}
+</script>
+</body>
+</html>

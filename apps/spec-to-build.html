@@ -1,0 +1,608 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Spec to build</title>
+<style>
+/* Spec to build: requirements → spec → build plan → kick-off prompts, for the sample model or the open project.
+   Light only. Every value from requirements, blocks or the project file is escaped before it reaches the page. */
+:root{
+  --bg:#F0EBE1;--surface:#FBF8F3;--raise:#FDFBF7;--sunk:#E8E1D4;--ink:#1F1E1D;--ink-2:#3D3A35;--muted:#655F55;--faint:#857E72;
+  --line:#DCD4C5;--line-soft:#E9E2D6;--accent:#B04F2B;--accent-deep:#8F3F22;--accent-soft:#F2DDD0;
+  --ok:#2F6B3F;--ok-bg:#E2EEDF;--warn:#8A5600;--warn-bg:#F6E8CC;--bad:#A8322B;--bad-bg:#F6DEDA;
+  --met:#9207FF;--dim:#0094FF;--txn:#15B891;--tab:#F01C80;--ext:#5A657A;--wh:#2C6A86;--ai:#6F4BA6;
+  --f:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"Roboto Mono",ui-monospace,Menlo,monospace;
+  color-scheme:light}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:14.5px/1.5 var(--f);-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+.wrap{padding:22px 28px 60px;display:flex;flex-direction:column;gap:16px}
+h1{font-size:30px;line-height:1.1;margin:0;font-weight:750;letter-spacing:-.02em}
+h2{font-size:19px;margin:0;font-weight:700;letter-spacing:-.01em}
+.sub{color:var(--muted);margin:4px 0 0;max-width:90ch}
+.head{display:flex;gap:16px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
+.head-r{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pj{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--surface);border-radius:99px;padding:4px 11px;font-size:12.5px;color:var(--ink-2);font-weight:500}
+.pj i{width:8px;height:8px;border-radius:50%;background:var(--faint)}.pj.on{border-color:var(--accent);color:var(--accent-deep);background:#FBEFE8}.pj.on i{background:var(--accent)}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px 12px;font-weight:500;font-size:13px;display:inline-flex;gap:6px;align-items:center;color:var(--ink-2)}
+.btn:hover{border-color:var(--accent);color:var(--ink)}.btn.pri{background:var(--ink);border-color:var(--ink);color:#FFFDF9}.btn.pri:hover{background:#3D3A35}
+.btn.sm{padding:4px 9px;font-size:12.5px}.btn svg{width:14px;height:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px}
+/* next steps */
+.next{padding:14px 18px;border-color:#E3B9A4;background:linear-gradient(180deg,#FBEFE8,var(--surface) 70%)}
+.next h2{font-size:16px;margin-bottom:8px}
+.next ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:5px}
+.next li b{font-weight:650}.next li.fade{color:var(--faint)}
+.next li button{border:0;background:none;color:var(--accent-deep);font-weight:600;padding:0 0 0 6px;text-decoration:underline;text-underline-offset:2px}
+/* coverage strip */
+.cov{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 14px;min-width:0}
+.stat b{display:block;font-size:24px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.15}
+.stat span{font-size:12px;color:var(--muted)}.stat.bad b{color:var(--bad)}.stat.ok b{color:var(--ok)}
+.bar{display:flex;height:8px;border-radius:5px;overflow:hidden;background:var(--sunk);margin-top:2px}
+.bar i{display:block;height:100%}
+/* step tabs */
+.steps{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;background:var(--bg);padding:6px 0 0;border-bottom:1px solid var(--line)}
+.step{border:0;background:transparent;text-align:left;padding:10px 14px 12px;border-bottom:3px solid transparent;display:flex;gap:10px;align-items:center;color:var(--muted);min-width:0}
+.step .n{width:26px;height:26px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-weight:700;font-size:13px;flex:none;background:var(--surface)}
+.step b{display:block;font-size:14.5px;color:var(--ink-2);font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.step small{display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.step>span{min-width:0}
+.step[aria-selected=true]{border-bottom-color:var(--accent);color:var(--ink-2)}
+.step[aria-selected=true] .n{background:var(--accent);border-color:var(--accent);color:#FFFDF9}
+.step:hover b{color:var(--ink)}
+.panel{display:flex;flex-direction:column;gap:14px;animation:in .25s ease}
+@keyframes in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.seg{display:inline-flex;background:var(--sunk);border-radius:9px;padding:2px}
+.seg button{border:0;background:transparent;padding:5px 11px;border-radius:7px;font-size:12.5px;font-weight:500;color:var(--muted)}
+.seg button[aria-pressed=true]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(31,30,29,.08)}
+.grow{flex:1}
+/* requirements */
+.rq{display:grid;grid-template-columns:64px minmax(0,1fr) 130px 86px 150px 132px;align-items:center;border-bottom:1px solid var(--line-soft)}
+.rq-h{font-size:11px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);padding:8px 0}
+.rq-h>div,.rq-row>div{padding:0 10px}
+.rq-row{padding:9px 0;cursor:pointer;transition:background .15s}
+.rq-row:hover{background:var(--raise)}.rq-row.open{background:#FBF3EE}
+.rq-id{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.rq-t{font-size:14.5px}.rq.must .rq-t{font-weight:650}.rq.could .rq-t,.rq.could .rq-id{color:var(--faint)}
+.pri{font-size:11.5px;font-weight:650;border-radius:99px;padding:2px 9px;display:inline-block}
+.pri.must{background:var(--ink);color:#FFFDF9}.pri.should{background:var(--sunk);color:var(--ink-2)}.pri.could{background:transparent;border:1px dashed var(--line);color:var(--faint)}
+.area{font-size:12.5px;color:var(--ink-2)}.src{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.covp{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;border-radius:7px;padding:3px 9px}
+.covp.ok{background:var(--ok-bg);color:var(--ok)}.covp.gap{background:var(--bad-bg);color:var(--bad)}.covp.out{background:var(--sunk);color:var(--muted)}.covp.plan{background:var(--warn-bg);color:var(--warn)}
+.rq-more{grid-column:1/-1;padding:4px 10px 14px 74px;display:flex;flex-direction:column;gap:10px;cursor:default}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:3px 8px;font-size:12.5px;max-width:100%}
+.chip .nm{font-family:var(--mono);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip button{border:0;background:none;padding:0 0 0 2px;color:var(--faint);font-size:14px;line-height:1}
+.chip button:hover{color:var(--bad)}
+.chip.link{cursor:pointer}.chip.link:hover{border-color:var(--accent)}
+.lbl{font-size:11.5px;font-weight:650;letter-spacing:.05em;text-transform:uppercase;color:var(--faint)}
+.addrow{display:grid;grid-template-columns:minmax(0,1fr) 140px 110px 160px auto;gap:8px;padding:12px;border-top:1px solid var(--line-soft);background:var(--raise);border-radius:0 0 12px 12px}
+input[type=text],select,textarea{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:7px 10px;min-width:0;width:100%}
+textarea{min-height:110px;resize:vertical;font-size:13.5px}
+.paste{padding:12px;border-top:1px solid var(--line-soft);display:flex;flex-direction:column;gap:8px;background:var(--raise)}
+.hint{font-size:12.5px;color:var(--muted)}
+.err{color:var(--bad);font-size:12.5px}.err:empty{display:none}
+/* spec */
+.sec{overflow:hidden}
+.sec>summary{list-style:none;display:flex;align-items:center;gap:12px;padding:12px 16px;cursor:pointer}
+.sec>summary::-webkit-details-marker{display:none}
+.sec>summary .chev{width:14px;height:14px;color:var(--faint);transition:transform .2s;flex:none}
+.sec[open]>summary .chev{transform:rotate(90deg)}
+.sec>summary h2{font-size:16px}
+.sec .cnt{font-size:12.5px;color:var(--muted)}
+.phase{font-size:11.5px;font-weight:600;border-radius:99px;padding:2px 9px;color:#FFFDF9;white-space:nowrap}
+.own{font-size:12.5px;color:var(--ink-2);display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.av{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:10px;font-weight:700;color:#FFFDF9;flex:none}
+.it{display:grid;grid-template-columns:22px minmax(180px,.9fr) minmax(0,1.4fr) minmax(120px,.6fr) auto;gap:12px;align-items:start;padding:9px 16px;border-top:1px solid var(--line-soft)}
+.it .ic{width:16px;height:16px;margin-top:2px}
+.it .nm{font-family:var(--mono);font-size:12.5px;font-weight:500;word-break:break-word}
+.it .dt{font-size:13px;color:var(--ink-2);min-width:0}
+.it .fx{font-family:var(--mono);font-size:11.5px;color:var(--muted);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.rch{display:flex;flex-wrap:wrap;gap:4px}
+.rch button{border:1px solid var(--line);background:var(--raise);border-radius:6px;padding:1px 6px;font-family:var(--mono);font-size:11.5px;color:var(--ink-2)}
+.rch button:hover{border-color:var(--accent);color:var(--accent-deep)}
+.rch .none{font-size:12px;color:var(--faint)}
+.it.hl{background:#FBEFE8;box-shadow:inset 3px 0 0 var(--accent)}
+.lnk{border:0;background:none;color:var(--accent-deep);font-size:12.5px;font-weight:600;padding:0;white-space:nowrap}
+.lnk:hover{text-decoration:underline}
+/* matrix */
+.mx-wrap{overflow-x:auto}
+table.mx{border-collapse:separate;border-spacing:3px;font-size:12.5px;min-width:820px;width:100%}
+.mx th{font-size:11px;font-weight:650;color:var(--muted);text-align:center;padding:4px;vertical-align:bottom;line-height:1.25}
+.mx th.rh{text-align:left}
+.mx td{text-align:center;border-radius:6px;height:30px;font-weight:650;font-variant-numeric:tabular-nums}
+.mx td.rt{text-align:left;font-weight:500;padding:0 8px;background:var(--surface);border:1px solid var(--line-soft);max-width:340px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mx td.rt b{font-family:var(--mono);font-size:11.5px;color:var(--muted);font-weight:500;margin-right:6px}
+.mx tr.gap td.rt{background:var(--bad-bg);border-color:#EBC2BC;color:var(--bad)}
+.mx tr.must td.rt{font-weight:650}.mx tr.could td.rt{color:var(--faint)}
+.mx td.c0{background:var(--raise);color:transparent}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);align-items:center}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:5px}
+/* plan */
+.gate{display:flex;align-items:center;gap:12px;padding:12px 16px}
+.gate input{width:18px;height:18px;accent-color:var(--accent)}
+.gate b{font-size:14.5px}.gate.ok{border-color:#B9D3B4;background:var(--ok-bg)}
+.tl{padding:14px 16px}
+.tl-row{display:grid;grid-template-columns:200px minmax(0,1fr);gap:12px;align-items:center;margin:6px 0}
+.tl-row .nm{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tl-track{position:relative;height:26px;background:var(--raise);border-radius:6px}
+.tl-bar{position:absolute;top:3px;bottom:3px;border-radius:5px;display:flex;align-items:center;padding:0 8px;font-size:12px;font-weight:600;color:#FFFDF9;white-space:nowrap;overflow:hidden;min-width:6px}
+.tl-axis{display:grid;grid-template-columns:200px minmax(0,1fr);gap:12px;font-size:11px;color:var(--faint)}
+.tl-axis div:last-child{display:flex;justify-content:space-between}
+.phases{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.ph{padding:14px 16px;display:flex;flex-direction:column;gap:9px;border-top:4px solid var(--pc)}
+.ph-h{display:flex;align-items:center;gap:10px}
+.ph-h .num{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;font-weight:750;color:#FFFDF9;background:var(--pc);flex:none}
+.ph-h h2{font-size:16px}
+.ph .meta{display:flex;gap:10px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);align-items:center}
+.ph ul{margin:0;padding-left:18px;font-size:13px;color:var(--ink-2)}
+.ph ul li{margin:2px 0}.ph ul .more{list-style:none;margin-left:-18px;color:var(--faint)}
+.ph .wait{font-size:12.5px;color:var(--warn);background:var(--warn-bg);border-radius:7px;padding:5px 9px}
+.ph .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto}
+/* kick off */
+.kp{padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+.kp-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.kp-h h2{font-size:16px}
+.tag{font-size:11.5px;font-weight:650;border-radius:99px;padding:2px 9px}
+.tag.ro{background:var(--ok-bg);color:var(--ok)}.tag.wr{background:var(--bad-bg);color:var(--bad)}.tag.hu{background:var(--warn-bg);color:var(--warn)}
+.tag.ag{background:#ECE4F1;color:#6F4BA6;font-family:var(--mono);font-weight:500}
+pre.prompt{margin:0;background:var(--raise);border:1px solid var(--line-soft);border-radius:9px;padding:12px 14px;font:12.5px/1.55 var(--mono);white-space:pre-wrap;word-break:break-word;color:var(--ink-2);max-height:260px;overflow:auto}
+.kp details summary{cursor:pointer;font-size:13px;color:var(--muted);font-weight:500}
+.flow{display:flex;align-items:stretch;gap:0;overflow-x:auto;padding:4px 0}
+.fl{flex:1;min-width:120px;padding:10px 12px;border:1px solid var(--line);background:var(--surface);border-radius:10px;font-size:12.5px;position:relative}
+.fl b{display:block;font-size:13.5px}
+.fl+.fl{margin-left:22px}
+.fl+.fl::before{content:"";position:absolute;left:-18px;top:50%;width:14px;height:2px;background:var(--line)}
+.fl+.fl::after{content:"";position:absolute;left:-8px;top:calc(50% - 4px);border:5px solid transparent;border-left-color:var(--line)}
+.fl.h{border-color:#E3C98F;background:var(--warn-bg)}
+.note{display:flex;gap:8px;align-items:flex-start;font-size:12.5px;color:var(--muted)}
+.note svg{width:14px;height:14px;flex:none;margin-top:2px}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:#FFFDF9;padding:9px 14px;border-radius:9px;font-size:13px;font-weight:500;z-index:50;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+.empty{padding:22px;text-align:center;color:var(--muted)}
+@media (max-width:1100px){.cov{grid-template-columns:repeat(3,minmax(0,1fr))}.it{grid-template-columns:22px minmax(0,1fr) auto}.it .dt{grid-column:2/-1}.it .rch{grid-column:2/-1}}
+@media (max-width:760px){
+  .wrap{padding:16px 14px 50px;gap:14px}h1{font-size:24px}
+  .cov{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .steps{grid-template-columns:repeat(4,minmax(0,1fr))}.step{padding:8px 4px 10px;flex-direction:column;gap:4px;align-items:center;text-align:center}.step small{display:none}.step b{font-size:12.5px}
+  .rq-h{display:none}
+  .rq{grid-template-columns:50px minmax(0,1fr) auto;row-gap:4px}
+  .rq-row .area,.rq-row .src{display:none}
+  .rq-row>div:nth-child(4){grid-column:2}
+  .rq-row>div:nth-child(6){grid-column:2/-1}
+  .rq-more{padding-left:10px}
+  .addrow{grid-template-columns:1fr 1fr}.addrow>:first-child{grid-column:1/-1}
+  .tl-row,.tl-axis{grid-template-columns:110px minmax(0,1fr)}
+  .phases{grid-template-columns:1fr}
+  .sec>summary{flex-wrap:wrap;row-gap:6px}.sec>summary .own{font-size:0;gap:0}
+}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"><div class="empty">Loading the model…</div></div>
+<script>
+(function(){
+'use strict';
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $ = (s, r) => (r || document).querySelector(s);
+const PJ = (() => { try { const p = window.parent !== window ? window.parent.__tlProject : null; return p && Array.isArray(p.blocks) && p.blocks.length ? p : null; } catch(e){ return null; } })();
+const canvas = () => { try { const c = window.parent !== window ? window.parent.__canvas : null; return c && typeof c.open === 'function' ? c : null; } catch(e){ return null; } };
+const LS = 'tl-stb-sample-v1';
+
+/* ---------- sections, phases, owners ---------- */
+const SECS = [
+  {id:'dims', name:'Dimensions and lists', short:'Dims', phase:1},
+  {id:'src', name:'Source data', short:'Source', phase:2},
+  {id:'data', name:'Data loads', short:'Loads', phase:2},
+  {id:'inputs', name:'Inputs and assumptions', short:'Inputs', phase:3},
+  {id:'calc', name:'Calculations', short:'Calcs', phase:4},
+  {id:'rpt', name:'Reporting', short:'Reporting', phase:5},
+  {id:'boards', name:'Boards and frames', short:'Boards', phase:5},
+  {id:'ext', name:'Connected apps and analyses', short:'Apps', phase:6},
+  {id:'access', name:'Access rights', short:'Access', phase:6},
+  {id:'tests', name:'Tests', short:'Tests', phase:7},
+  {id:'out', name:'Not in the model', short:'Out', phase:0}
+];
+const secById = Object.fromEntries(SECS.map(s => [s.id, s]));
+const OWN = {
+  lead:{name:'Lead modeller', ini:'LM', c:'#B04F2B'}, model:{name:'Modeller', ini:'MO', c:'#6F4BA6'},
+  data:{name:'Data engineer', ini:'DE', c:'#2C6A86'}, admin:{name:'Pigment admin', ini:'PA', c:'#3A7049'},
+  board:{name:'Board designer', ini:'BD', c:'#8F5A06'}, arch:{name:'Architect', ini:'AR', c:'#5E584F'}, rev:{name:'Reviewer', ini:'RV', c:'#A93A4F'}
+};
+const PHASES = [
+  {n:1, name:'Foundations', secs:['dims'], owner:'lead', c:'#B04F2B', what:'Lists, calendar and versions that give every metric its shape.'},
+  {n:2, name:'Data in', secs:['src','data'], owner:'data', c:'#2C6A86', what:'Source tables and the imports that land them in Pigment.'},
+  {n:3, name:'Inputs', secs:['inputs'], owner:'model', c:'#6F4BA6', what:'Settings and assumptions the planners own.'},
+  {n:4, name:'Calculations', secs:['calc'], owner:'lead', c:'#9207FF', what:'The planning logic, built in dependency order.'},
+  {n:5, name:'Reporting and boards', secs:['rpt','boards'], owner:'board', c:'#8F5A06', what:'Results tables and the boards people read and type into.'},
+  {n:6, name:'Sharing and access', secs:['ext','access'], owner:'admin', c:'#3A7049', what:'Who sees what, and what other apps and analyses read.'},
+  {n:7, name:'Test and sign-off', secs:['tests'], owner:'rev', c:'#A93A4F', what:'Tie-outs and checks run on real data before go-live.'}
+];
+const SEC_OWNER = {dims:'lead', src:'data', data:'admin', inputs:'model', calc:'lead', rpt:'model', boards:'board', ext:'arch', access:'admin', tests:'rev', out:'arch'};
+const phaseOf = sec => PHASES.find(p => p.secs.includes(sec));
+
+/* ---------- sample requirements and extra spec items (Workforce Planning demo) ---------- */
+const SAMPLE_REQS = [
+  {id:'R1', text:'Plan headcount by department and month, three years out.', area:'Headcount', pri:'must', src:'Kick-off workshop', links:['d_department','d_month','m_existing','m_ending']},
+  {id:'R2', text:'Forecast new hires from open requisitions and planned hires.', area:'Hiring', pri:'must', src:'Hiring workshop', links:['t_reqs','m_reqstarts','m_planned','m_newhires']},
+  {id:'R3', text:'Cost every employee: salary, benefits and payroll tax.', area:'Compensation', pri:'must', src:'Compensation workshop', links:['m_base','m_salary','m_benefits','m_tax','m_empcost']},
+  {id:'R4', text:'Show payroll actuals up to a switchover month, and forecast after it.', area:'Reporting', pri:'must', src:'Finance interview', links:['m_switch','t_payroll','m_actpay','m_wfcost','x_test_tie','x_test_switch']},
+  {id:'R5', text:'Apply an attrition assumption by department and version.', area:'Headcount', pri:'must', src:'HR interview', links:['m_attr','m_attrition']},
+  {id:'R6', text:'Compare budget and forecast by department.', area:'Reporting', pri:'must', src:'Finance interview', links:['d_version','m_var']},
+  {id:'R7', text:'Load the employee roster every night from the HR system.', area:'Data', pri:'must', src:'IT session', links:['s_workday','w_roster','d_employee']},
+  {id:'R8', text:'Department heads see only their own department.', area:'Access', pri:'must', src:'Security review', links:['x_access_dept']},
+  {id:'R9', text:'HR enters planned hires on a board.', area:'Boards', pri:'must', src:'HR interview', links:['b_hiring']},
+  {id:'R10', text:'Show a headcount bridge from opening to closing headcount.', area:'Reporting', pri:'should', src:'Finance interview', links:['b_hcreview','m_termsact','x_test_bridge']},
+  {id:'R11', text:'Benefits and payroll tax rates by location, owned by HR.', area:'Assumptions', pri:'should', src:'HR interview', links:['m_benrate','m_taxrate','x_access_hr']},
+  {id:'R12', text:'Report in one currency across every location.', area:'Reporting', pri:'should', src:'Finance interview', links:['m_fx','d_currency']},
+  {id:'R13', text:'Share workforce cost with the FP&A Hub.', area:'Integration', pri:'should', src:'Architecture review', links:['a_fpa']},
+  {id:'R16', text:'Forecast severance cost for planned reductions.', area:'Compensation', pri:'should', src:'Finance interview', links:[]},
+  {id:'R14', text:'Apply merit increases by job level from each April.', area:'Compensation', pri:'could', src:'Compensation workshop', links:[], plans:['merit']},
+  {id:'R15', text:'Include contractor costs.', area:'Compensation', pri:'could', src:'Kick-off workshop', links:['x_out_contract'], plans:['contractors']}
+];
+const SAMPLE_EXTRA = [
+  {id:'x_access_dept', sec:'access', name:'Department heads read their own department', detail:'Access rights rule on Department, read from the Employee list. Write access only on hiring inputs.'},
+  {id:'x_access_hr', sec:'access', name:'HR edits rates and assumptions', detail:'Write access on the Assumptions board for the HR role; read only for everyone else.'},
+  {id:'x_test_tie', sec:'tests', name:'Actual months tie to payroll', detail:'RPT_Workforce_Cost equals COMP_Actual_Payroll for every month up to the switchover, by department.'},
+  {id:'x_test_switch', sec:'tests', name:'Moving the switchover moves actuals', detail:'Move SET_Switchover_Month by one month: only that month swaps from forecast to actual.'},
+  {id:'x_test_bridge', sec:'tests', name:'Headcount bridge balances', detail:'Opening + hires − leavers = closing, for every department and month.'},
+  {id:'x_out_contract', sec:'out', name:'Contractor costs', detail:'Out of scope for the first release; kept in the FP&A Hub. Revisit after go-live.'}
+];
+const AREAS = ['Headcount','Hiring','Compensation','Reporting','Data','Access','Boards','Assumptions','Integration','Other'];
+
+/* ---------- model ---------- */
+let M = null;           /* { app, codename, blocks, folders, plans } */
+let S = { reqs: [], extra: [], approved: false, tab: 'req', filter: 'all', view: 'sec', open: null, hl: null };
+
+function readSample(){
+  return new Promise(resolve => {
+    try { const a = window.parent.__atlas; if(a && a.mountApp) a.mountApp('blockflow'); } catch(e){}
+    let n = 0;
+    (function look(){
+      let d = null; try { const f = window.parent.document.querySelector('#view-blockflow iframe'); d = f && f.contentWindow.__blockflow; } catch(e){}
+      if(d && d.BLOCKS && d.FOLDERS) resolve(d); else if(n++ < 80) setTimeout(look, 150); else resolve(null);
+    })();
+  });
+}
+async function load(){
+  if(PJ){
+    M = { app: PJ.app, codename: PJ.codename, blocks: PJ.blocks, folders: PJ.folders, plans: PJ.plans || [] };
+    S.reqs = (PJ.requirements || []).map(r => ({ id: String(r.id), text: String(r.text), area: r.area || 'Other', pri: ['must','should','could'].includes(r.pri) ? r.pri : 'should', src: r.src || '', links: Array.isArray(r.links) ? r.links.slice() : [], plans: Array.isArray(r.plans) ? r.plans.slice() : [] }));
+    S.extra = (PJ.spec || []).filter(x => secById[x.sec]).map(x => ({ id: x.id, sec: x.sec, name: x.name, detail: x.detail || '' }));
+  } else {
+    const d = await readSample();
+    M = d ? { app: 'Workforce Planning', codename: null, blocks: d.BLOCKS, folders: d.FOLDERS, plans: d.PLANS || [] }
+          : { app: 'Workforce Planning', codename: null, blocks: [], folders: [], plans: [] };
+    let saved = null; try { saved = JSON.parse(localStorage.getItem(LS) || 'null'); } catch(e){}
+    S.reqs = saved && Array.isArray(saved.reqs) ? saved.reqs : JSON.parse(JSON.stringify(SAMPLE_REQS));
+    S.approved = !!(saved && saved.approved);
+    S.extra = SAMPLE_EXTRA.slice();
+  }
+  render();
+}
+function save(){ if(PJ) return; try { localStorage.setItem(LS, JSON.stringify({ reqs: S.reqs, approved: S.approved })); } catch(e){} }
+
+/* every block and extra item, as spec items with a section */
+function specItems(){
+  const fStage = Object.fromEntries((M.folders || []).map(f => [f.id, f.stage]));
+  const items = M.blocks.map(b => {
+    const st = fStage[b.folder];
+    let sec = 'calc';
+    if(b.type === 'source' || b.type === 'wtable') sec = 'src';
+    else if(b.type === 'transaction') sec = 'data';
+    else if(b.type === 'dimension') sec = 'dims';
+    else if(b.type === 'board' || b.type === 'frame') sec = 'boards';
+    else if(b.type === 'app' || b.type === 'analysis') sec = 'ext';
+    else if(b.input || st === 'structure') sec = 'inputs';
+    else if(st === 'report' || st === 'consume') sec = 'rpt';
+    return { id: b.id, sec, name: b.name, type: b.type, block: true, dims: b.dims || [], f: b.f || '', desc: b.desc || '', input: !!b.input, dt: b.dt || '', props: b.props || [] };
+  });
+  return items.concat(S.extra.map(x => ({ ...x, type: x.sec === 'tests' ? 'test' : x.sec === 'access' ? 'access' : 'out', block: false })));
+}
+function coverage(items){
+  const byId = Object.fromEntries(items.map(i => [i.id, i]));
+  const covers = {}; items.forEach(i => covers[i.id] = []);
+  const status = {};
+  S.reqs.forEach(r => {
+    const ls = r.links.filter(id => byId[id]);
+    ls.forEach(id => covers[id].push(r.id));
+    const real = ls.filter(id => byId[id].sec !== 'out');
+    status[r.id] = real.length ? 'ok' : ls.length ? 'out' : (r.plans && r.plans.length ? 'plan' : 'gap');
+  });
+  return { byId, covers, status };
+}
+
+/* ---------- icons ---------- */
+const ICON = {
+  metric:'<svg class="ic" viewBox="0 0 16 16"><path d="M3.3 2h9.4A1.3 1.3 0 0 1 14 3.3V6.2H7.5A1.3 1.3 0 0 0 6.2 7.5V14H3.3A1.3 1.3 0 0 1 2 12.7V3.3A1.3 1.3 0 0 1 3.3 2z" fill="#E4CCFF"/><rect x="7.4" y="7.4" width="6.6" height="6.6" rx="1.3" fill="#9207FF"/></svg>',
+  dimension:'<svg class="ic" viewBox="0 0 16 16"><rect x="2" y="2" width="5.4" height="5.4" rx="1.3" fill="#0094FF"/><rect x="8.6" y="2" width="5.4" height="5.4" rx="1.3" fill="#0094FF"/><rect x="2" y="8.6" width="12" height="5.4" rx="1.3" fill="#B3DDFF"/></svg>',
+  transaction:'<svg class="ic" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="4.8" rx="1.3" fill="#15B891"/><rect x="2" y="8.9" width="12" height="4.3" rx="1.3" fill="#B5EADB"/></svg>',
+  table:'<svg class="ic" viewBox="0 0 16 16"><rect x="2" y="2" width="5.2" height="12" rx="1.3" fill="#FBC2DD"/><rect x="8.4" y="2" width="5.6" height="5.4" rx="1.3" fill="#F01C80"/><rect x="8.4" y="8.6" width="5.6" height="5.4" rx="1.3" fill="#FBC2DD"/></svg>',
+  board:'<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="#5A657A" stroke-width="1.4"><rect x="2" y="2.5" width="12" height="11" rx="2"/><path d="M2.6 6.3h10.8M6.4 6.3v6.6"/></svg>',
+  frame:'<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="#5A657A" stroke-width="1.4"><rect x="2" y="2.5" width="12" height="11" rx="2"/><path d="M6.6 6.4L4.8 8.2l1.8 1.8M9.4 6.4l1.8 1.8-1.8 1.8"/></svg>',
+  source:'<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="#5A657A" stroke-width="1.4"><ellipse cx="8" cy="4" rx="5" ry="2"/><path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/></svg>',
+  wtable:'<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="#2C6A86" stroke-width="1.4"><rect x="2" y="2.5" width="12" height="11" rx="1.6"/><path d="M2.6 6.2h10.8M2.6 9.8h10.8M6.4 6.2v7"/></svg>',
+  app:'<svg class="ic" viewBox="0 0 16 16"><rect x="2" y="2" width="5" height="5" rx="1.2" fill="#5A657A"/><rect x="9" y="2" width="5" height="5" rx="1.2" fill="#C9CED8"/><rect x="2" y="9" width="5" height="5" rx="1.2" fill="#C9CED8"/><rect x="9" y="9" width="5" height="5" rx="1.2" fill="#5A657A"/></svg>',
+  analysis:'<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="#6F4BA6" stroke-width="1.4"><path d="M8 2l1.4 4.1L13.5 7.5 9.4 8.9 8 13l-1.4-4.1L2.5 7.5l4.1-1.4z"/></svg>',
+  access:'<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="#3A7049" stroke-width="1.4"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>',
+  test:'<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="#A93A4F" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="11" height="11" rx="2"/><path d="M5.3 8.2l1.8 1.8 3.6-3.8"/></svg>',
+  out:'<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="#857E72" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="5.5"/><path d="M4.2 11.8l7.6-7.6"/></svg>'
+};
+const COPY = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5" y="5" width="9" height="9" rx="1.5"/><path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5"/></svg>';
+const CHEV = '<svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3.5L10.5 8 6 12.5"/></svg>';
+const LOCK = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>';
+const av = k => { const o = OWN[k]; return `<span class="own"><span class="av" style="background:${o.c}">${o.ini}</span>${esc(o.name)}</span>`; };
+
+/* ---------- render ---------- */
+function render(){
+  const items = specItems(), C = coverage(items);
+  const R = S.reqs, n = { all: R.length, ok: 0, gap: 0, out: 0, plan: 0, mustGap: 0 };
+  R.forEach(r => { n[C.status[r.id]]++; if(r.pri === 'must' && C.status[r.id] !== 'ok') n.mustGap++; });
+  const inScope = items.filter(i => i.sec !== 'out').length;
+  const pct = n.all ? Math.round(n.ok / n.all * 100) : 0;
+  const app = $('#app');
+  app.innerHTML = `
+    <div class="head"><div><h1>Spec to build</h1>
+      <p class="sub">Every requirement in one place, traced to the blocks that meet it, grouped into build phases, with the prompts that kick each phase off.</p></div>
+      <div class="head-r"><span class="pj ${PJ ? 'on' : ''}"><i></i>${PJ ? esc(M.codename) + ' · ' + esc(M.app) : 'Sample · ' + esc(M.app)}</span>
+      <button class="btn sm" data-a="copy-req">${COPY}requirements.md</button><button class="btn sm" data-a="copy-spec">${COPY}spec.md</button>
+      ${PJ ? `<button class="btn sm" data-a="export">${COPY}Project file with requirements</button>` : ''}</div></div>
+    ${nextHTML(n, C)}
+    <div class="cov">
+      <div class="stat"><b>${n.all}</b><span>Requirements</span><div class="bar">${R.length ? `<i style="width:${n.ok / n.all * 100}%;background:var(--ok)"></i><i style="width:${n.plan / n.all * 100}%;background:#D9A441"></i><i style="width:${n.out / n.all * 100}%;background:#B9B1A3"></i><i style="width:${n.gap / n.all * 100}%;background:var(--bad)"></i>` : ''}</div></div>
+      <div class="stat ok"><b>${pct}%</b><span>Covered by the spec</span></div>
+      <div class="stat ${n.gap ? 'bad' : ''}"><b>${n.gap}</b><span>${n.gap === 1 ? 'Gap' : 'Gaps'}${n.mustGap ? ` · ${n.mustGap} must` : ''}</span></div>
+      <div class="stat"><b>${n.plan + n.out}</b><span>In a plan or out of scope</span></div>
+      <div class="stat"><b>${inScope}</b><span>Spec items</span></div>
+      <div class="stat"><b>${PHASES.length}</b><span>Build phases</span></div>
+    </div>
+    <div class="steps" role="tablist">
+      ${[['req','Requirements', n.all + ' captured'],['spec','Spec', inScope + ' items · ' + pct + '% covered'],['plan','Build plan', S.approved ? 'Spec approved' : 'Waiting for approval'],['kick','Kick off', 'Prompts for each phase']].map((t, i) =>
+        `<button class="step" role="tab" aria-selected="${S.tab === t[0]}" data-tab="${t[0]}"><span class="n">${i + 1}</span><span><b>${t[1]}</b><small>${esc(t[2])}</small></span></button>`).join('')}
+    </div>
+    <div class="panel" id="panel">${S.tab === 'req' ? reqHTML(C, items) : S.tab === 'spec' ? specHTML(C, items) : S.tab === 'plan' ? planHTML(C, items) : kickHTML(C, items)}</div>
+    <div class="note">${LOCK}<span>${PJ ? 'Client project: requirements and spec stay in this tab only. Use “Project file with requirements” to save them back to the team’s repository.' : 'Sample model: your edits are kept in this browser. Open a project from the menu to plan a real build.'}</span></div>`;
+  if(S.hl){ const el = app.querySelector(`[data-item="${CSS.escape(S.hl)}"]`); if(el){ el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }
+}
+
+function nextHTML(n, C){
+  const out = [];
+  const firstGap = S.reqs.find(r => r.pri === 'must' && C.status[r.id] === 'gap') || S.reqs.find(r => C.status[r.id] === 'gap');
+  if(!S.reqs.length) out.push(`<li><b>Capture the requirements</b> from workshops and interviews.<button data-tab="req">Add them</button></li>`);
+  if(n.mustGap) out.push(`<li><b>${n.mustGap} must-have requirement${n.mustGap > 1 ? 's have' : ' has'} no spec item yet.</b> Link a block or add one.<button data-a="goto-req" data-id="${esc(firstGap ? firstGap.id : '')}">Show ${esc(firstGap ? firstGap.id : '')}</button></li>`);
+  else if(n.gap) out.push(`<li><b>${n.gap} requirement${n.gap > 1 ? 's are' : ' is'} not covered yet.</b><button data-a="goto-req" data-id="${esc(firstGap.id)}">Show ${esc(firstGap.id)}</button></li>`);
+  if(!S.approved) out.push(`<li><b>Lead modeller approves the spec</b> before anything is built.<button data-tab="plan">Approve</button></li>`);
+  out.push(`<li class="${S.approved ? '' : 'fade'}">${S.approved ? '<b>Kick off phase 1: Foundations</b> with the builder prompt.' : 'Then kick off phase 1: Foundations.'}<button data-tab="kick">Prompts</button></li>`);
+  return `<div class="card next"><h2>Next steps</h2><ol>${out.join('')}</ol></div>`;
+}
+
+/* ----- 1. requirements ----- */
+function reqHTML(C, items){
+  const order = { must: 0, should: 1, could: 2 };
+  let rows = S.reqs.slice().sort((a, b) => order[a.pri] - order[b.pri] || num(a.id) - num(b.id));
+  if(S.filter === 'gap') rows = rows.filter(r => C.status[r.id] === 'gap');
+  else if(S.filter !== 'all') rows = rows.filter(r => r.pri === S.filter);
+  const covLabel = { ok: 'Covered', gap: 'Gap', out: 'Out of scope', plan: 'In a plan' };
+  const body = rows.map(r => {
+    const st = C.status[r.id], ls = r.links.filter(id => C.byId[id]);
+    const open = S.open === r.id;
+    return `<div class="rq rq-row ${r.pri} ${open ? 'open' : ''}" data-req="${esc(r.id)}" role="button" tabindex="0" aria-expanded="${open}">
+      <div class="rq-id">${esc(r.id)}</div><div class="rq-t">${esc(r.text)}</div><div class="area">${esc(r.area)}</div>
+      <div><span class="pri ${r.pri}">${r.pri[0].toUpperCase() + r.pri.slice(1)}</span></div><div class="src">${esc(r.src)}</div>
+      <div><span class="covp ${st}">${covLabel[st]}${ls.length ? ' · ' + ls.length : ''}</span></div>
+      ${open ? reqMore(r, C, items) : ''}</div>`;
+  }).join('');
+  return `<div class="tools"><div class="seg">${[['all','All'],['must','Must'],['should','Should'],['could','Could'],['gap','Gaps']].map(f => `<button data-filter="${f[0]}" aria-pressed="${S.filter === f[0]}">${f[1]}</button>`).join('')}</div>
+      <span class="grow"></span><button class="btn sm" data-a="paste">Paste a list</button></div>
+    <div class="card"><div class="rq rq-h"><div>ID</div><div>Requirement</div><div>Area</div><div>Priority</div><div>Source</div><div>Coverage</div></div>
+      ${body || `<div class="empty">${S.reqs.length ? 'Nothing matches this filter.' : 'No requirements yet. Add the first one below, or paste a list.'}</div>`}
+      <div class="paste" id="pasteBox" hidden><span class="hint">One requirement per line. Start a line with <b>must:</b>, <b>should:</b> or <b>could:</b> to set its priority.</span><textarea id="pasteTx" placeholder="must: Plan revenue by product and month&#10;should: Show bookings against quota&#10;could: Forecast churn by segment"></textarea><div class="tools"><button class="btn pri sm" data-a="paste-add">Add these</button><button class="btn sm" data-a="paste-x">Cancel</button><span class="err" id="pasteErr"></span></div></div>
+      <form class="addrow" id="addForm" autocomplete="off"><input type="text" id="addTx" placeholder="Add a requirement, for example: Plan revenue by product and month" aria-label="Requirement">
+        <select id="addArea" aria-label="Area">${AREAS.map(a => `<option>${a}</option>`).join('')}</select>
+        <select id="addPri" aria-label="Priority"><option value="must">Must</option><option value="should" selected>Should</option><option value="could">Could</option></select>
+        <input type="text" id="addSrc" placeholder="Source (workshop, doc)" aria-label="Source"><button class="btn pri sm" type="submit">Add</button></form>
+      <div class="err" id="addErr" style="padding:0 12px 10px"></div></div>`;
+}
+function reqMore(r, C, items){
+  const ls = r.links.filter(id => C.byId[id]);
+  const plans = (r.plans || []).map(pid => (M.plans || []).find(p => p.id === pid)).filter(Boolean);
+  const opts = SECS.map(s => { const its = items.filter(i => i.sec === s.id && !ls.includes(i.id)); return its.length ? `<optgroup label="${esc(s.name)}">${its.map(i => `<option value="${esc(i.id)}">${esc(i.name)}</option>`).join('')}</optgroup>` : ''; }).join('');
+  return `<div class="rq-more" data-stop="1">
+    <div><div class="lbl">Met by</div><div class="chips" style="margin-top:6px">${ls.length ? ls.map(id => { const i = C.byId[id]; return `<span class="chip link" data-a="goto-item" data-id="${esc(id)}">${ICON[i.type] || ''}<span class="nm">${esc(i.name)}</span><button data-a="unlink" data-req="${esc(r.id)}" data-id="${esc(id)}" aria-label="Unlink ${esc(i.name)}">×</button></span>`; }).join('') : '<span class="hint">Nothing in the spec meets this yet.</span>'}</div></div>
+    ${plans.length ? `<div><div class="lbl">Build plan</div><div class="chips" style="margin-top:6px">${plans.map(p => `<span class="chip link" data-a="open-plan" data-id="${esc(p.id)}">${esc(p.title)} · open in Blockflow</span>`).join('')}</div></div>` : ''}
+    <div class="tools"><select data-link="${esc(r.id)}" aria-label="Link a spec item" style="max-width:340px"><option value="">Link a spec item…</option>${opts}</select>
+      <select data-pri="${esc(r.id)}" aria-label="Priority" style="width:auto">${['must','should','could'].map(p => `<option value="${p}" ${r.pri === p ? 'selected' : ''}>${p[0].toUpperCase() + p.slice(1)}</option>`).join('')}</select>
+      <span class="grow"></span><button class="btn sm" data-a="del" data-id="${esc(r.id)}">Remove requirement</button></div></div>`;
+}
+
+/* ----- 2. spec ----- */
+function specHTML(C, items){
+  const tools = `<div class="tools"><div class="seg"><button data-view="sec" aria-pressed="${S.view === 'sec'}">By section</button><button data-view="mx" aria-pressed="${S.view === 'mx'}">Traceability matrix</button></div><span class="grow"></span><span class="hint">Each block in the model is a spec item. Access rules, tests and what is left out are added here.</span></div>`;
+  if(S.view === 'mx') return tools + matrixHTML(C, items);
+  return tools + SECS.map((s, si) => {
+    const its = items.filter(i => i.sec === s.id); if(!its.length) return '';
+    const ph = phaseOf(s.id), open = si < 2 || (S.hl && its.some(i => i.id === S.hl));
+    return `<details class="card sec" ${open ? 'open' : ''}><summary>${CHEV}<h2>${esc(s.name)}</h2><span class="cnt">${its.length}</span><span class="grow"></span>
+      ${ph ? `<span class="phase" style="background:${ph.c}">Phase ${ph.n} · ${esc(ph.name)}</span>` : '<span class="phase" style="background:#857E72">Not built</span>'}${av(SEC_OWNER[s.id])}</summary>
+      ${its.map(i => itemHTML(i, C)).join('')}</details>`;
+  }).join('');
+}
+function itemHTML(i, C){
+  const cov = C.covers[i.id] || [];
+  let dt = '';
+  if(i.block){
+    const bits = [];
+    if(i.dims && i.dims.length) bits.push(i.dims.map(esc).join(' × '));
+    if(i.input) bits.push('Input' + (i.dt ? ' · ' + esc(i.dt) : ''));
+    if(i.props && i.props.length && !i.dims.length) bits.push(i.props.slice(0, 6).map(esc).join(', '));
+    dt = (bits.join(' · ') || (i.desc ? esc(i.desc) : esc(i.type))) + (i.f ? `<span class="fx" title="${esc(i.f)}">${esc(i.f.replace(/\s+/g, ' '))}</span>` : '');
+  } else dt = esc(i.detail || '');
+  return `<div class="it ${S.hl === i.id ? 'hl' : ''}" data-item="${esc(i.id)}">${ICON[i.type] || ''}<div class="nm">${esc(i.name)}</div><div class="dt">${dt}</div>
+    <div class="rch">${cov.length ? cov.map(r => `<button data-a="goto-req" data-id="${esc(r)}">${esc(r)}</button>`).join('') : '<span class="none">No requirement</span>'}</div>
+    <div>${i.block ? `<button class="lnk" data-a="bf" data-id="${esc(i.id)}">Blockflow</button>` : ''}</div></div>`;
+}
+function matrixHTML(C, items){
+  const cols = SECS;
+  const counts = r => cols.map(s => r.links.filter(id => C.byId[id] && C.byId[id].sec === s.id).length);
+  const order = { must: 0, should: 1, could: 2 };
+  const rows = S.reqs.slice().sort((a, b) => order[a.pri] - order[b.pri] || num(a.id) - num(b.id));
+  const shade = (k, s) => { if(!k) return 'c0'; const a = Math.min(1, .28 + k * .18); return s.id === 'out' ? `" style="background:rgba(133,126,114,${a});color:#fff` : `" style="background:rgba(47,107,63,${a});color:${a > .5 ? '#fff' : 'var(--ok)'}`; };
+  return `<div class="card" style="padding:12px 14px"><div class="legend" style="margin-bottom:8px"><span><i style="background:rgba(47,107,63,.6)"></i>Spec items that meet it</span><span><i style="background:var(--bad-bg);border:1px solid #EBC2BC"></i>Gap</span><span><i style="background:rgba(133,126,114,.5)"></i>Out of scope</span><span>Click a row to open the requirement.</span></div>
+    <div class="mx-wrap"><table class="mx"><thead><tr><th class="rh">Requirement</th>${cols.map(s => `<th>${esc(s.short)}</th>`).join('')}</tr></thead><tbody>
+    ${rows.map(r => { const c = counts(r); return `<tr class="${r.pri} ${C.status[r.id] === 'gap' ? 'gap' : ''}" data-a="goto-req" data-id="${esc(r.id)}" style="cursor:pointer"><td class="rt" title="${esc(r.text)}"><b>${esc(r.id)}</b>${esc(r.text)}</td>${c.map((k, j) => `<td class="${shade(k, cols[j])}">${k || '·'}</td>`).join('')}</tr>`; }).join('')}
+    <tr><td class="rt" style="background:var(--raise)"><b>Σ</b>Spec items with no requirement</td>${cols.map(s => { const k = items.filter(i => i.sec === s.id && !(C.covers[i.id] || []).length).length; return `<td style="background:${k ? 'var(--warn-bg)' : 'var(--raise)'};color:var(--warn)">${k || ''}</td>`; }).join('')}</tr>
+    </tbody></table></div></div>`;
+}
+
+/* ----- 3. build plan ----- */
+function planHTML(C, items){
+  const total = PHASES.reduce((a, p) => a + days(p, items), 0) || 1;
+  let at = 0;
+  const bars = PHASES.map(p => { const d = days(p, items), l = at / total * 100, w = d / total * 100; at += d; return `<div class="tl-row"><div class="nm">${p.n} · ${esc(p.name)}</div><div class="tl-track"><div class="tl-bar" style="left:${l}%;width:${w}%;background:${p.c}" title="${d} days">${d}d</div></div></div>`; }).join('');
+  return `<div class="card gate ${S.approved ? 'ok' : ''}"><input type="checkbox" id="approve" ${S.approved ? 'checked' : ''}><label for="approve"><b>Spec approved by the lead modeller</b><br><span class="hint">${S.approved ? 'Builds can start. Every write to Pigment still waits for a yes on the organization, application and connection.' : 'Nothing is built until the spec is approved. In a team, approval is the merged pull request for spec.md.'}</span></label></div>
+    <div class="card tl"><h2 style="font-size:15px;margin-bottom:6px">Phases in order · about ${total} working days</h2>${bars}<div class="tl-axis"><div></div><div><span>Start</span><span>Go-live</span></div></div>
+      <p class="hint" style="margin:8px 0 0">Estimate: half a day per block, a day per access rule or test, at least a day per phase. Play it in Build Studio for owners, handoffs and the critical path.</p></div>
+    <div class="phases">${PHASES.map(p => {
+      const its = items.filter(i => p.secs.includes(i.sec)), reqs = [...new Set(its.flatMap(i => C.covers[i.id] || []))].sort((a, b) => num(a) - num(b));
+      const first = its.find(i => i.block);
+      return `<div class="card ph" style="--pc:${p.c}"><div class="ph-h"><span class="num">${p.n}</span><h2>${esc(p.name)}</h2></div>
+        <div class="meta">${av(p.owner)}<span>${its.length} item${its.length === 1 ? '' : 's'}</span><span>${days(p, items)} days</span></div>
+        <div class="hint">${esc(p.what)}</div>
+        ${its.length ? `<ul>${its.slice(0, 5).map(i => `<li><span style="font-family:var(--mono);font-size:12px">${esc(i.name)}</span></li>`).join('')}${its.length > 5 ? `<li class="more">and ${its.length - 5} more</li>` : ''}</ul>` : '<span class="hint">Nothing in this phase.</span>'}
+        ${reqs.length ? `<div class="rch">${reqs.map(r => `<button data-a="goto-req" data-id="${esc(r)}">${esc(r)}</button>`).join('')}</div>` : ''}
+        ${S.approved ? '' : '<div class="wait">Waiting for spec approval</div>'}
+        <div class="acts">${first ? `<button class="btn sm" data-a="bf" data-id="${esc(first.id)}">Show in Blockflow</button>` : ''}<button class="btn sm" data-a="bs">Play in Build Studio</button><button class="btn sm" data-a="kick" data-n="${p.n}">Prompt</button></div></div>`;
+    }).join('')}</div>`;
+}
+const days = (p, items) => { const its = items.filter(i => p.secs.includes(i.sec)); return Math.max(1, Math.ceil(its.reduce((a, i) => a + (i.block ? .5 : 1), 0))); };
+
+/* ----- 4. kick off ----- */
+function prompts(C, items){
+  const slug = (M.codename || 'sample').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  const app = M.app;
+  const list = [];
+  list.push({ id: 'spec', title: 'Draft the spec', who: 'arch', agent: 'pigment-architect', kind: 'ro',
+    text: `Use the pigment-architect agent. Read only: never create, change or delete anything in Pigment.\n\nGoal: write pigment-builds/${slug}/spec.md for the ${app} application from the requirements below. For every requirement, name the dimensions, lists, metrics (with formulas), data loads, boards, access rights and tests that meet it, and put anything we will not build under "Not in the model".\n\nAsk me which Pigment connection and application to read before you start.\n\n${reqMD()}` });
+  list.push({ id: 'approve', title: 'Approve the spec', who: 'lead', agent: 'human', kind: 'hu',
+    text: `Open a pull request with pigment-builds/${slug}/spec.md and requirements.md.\n\nChecklist for the lead modeller:\n- Every must-have requirement is met by at least one spec item.\n- No hard-coded items, dates or thresholds in formulas.\n- Access rights are named per role.\n- Tests say exactly what ties to what.\n- "Not in the model" is agreed with the business owner.\n\nMerging the pull request is the approval.` });
+  PHASES.forEach(p => {
+    const its = items.filter(i => p.secs.includes(i.sec)); if(!its.length) return;
+    const isTest = p.n === 7;
+    list.push({ id: 'p' + p.n, title: `Phase ${p.n}: ${p.name}`, who: p.owner, agent: isTest ? 'pigment-reviewer' : 'pigment-builder', kind: isTest ? 'ro' : 'wr', phase: p,
+      text: isTest
+        ? `Use the pigment-reviewer agent. Read only.\n\nCheck ${app} against pigment-builds/${slug}/spec.md: every block present, formulas match, and run these tests on real data:\n${its.map(i => `- ${i.name}: ${i.detail || ''}`).join('\n')}\n\nWrite pigment-builds/${slug}/review.md with pass or fail per check, and list every requirement with its result.`
+        : `Use the pigment-builder agent to build phase ${p.n} (${p.name}) of the approved spec, pigment-builds/${slug}/spec.md, into the ${app} application in its development workspace.\n\nBefore any write, show me the organization, the application and the connection you will use, and wait for my yes. Build only these items, in dependency order:\n${its.map(i => `- ${i.name}${i.dims && i.dims.length ? ' (' + i.dims.join(' × ') + ')' : ''}`).join('\n')}\n\nValidate every formula before applying it. Log each block you create or change in pigment-builds/${slug}/build-log.md. Stop and ask if the spec and the live model disagree.` });
+  });
+  return list;
+}
+function kickHTML(C, items){
+  const ps = prompts(C, items);
+  const kindTag = { ro: '<span class="tag ro">Read only</span>', wr: '<span class="tag wr">Writes to Pigment · needs your yes</span>', hu: '<span class="tag hu">People step</span>' };
+  return `<div class="card" style="padding:14px 16px"><h2 style="font-size:15px;margin-bottom:10px">The loop for every phase</h2><div class="flow">
+      <div class="fl"><b>Requirements</b>Captured here, kept in the repo</div><div class="fl"><b>Spec</b>Architect agent, read only</div><div class="fl h"><b>Approve</b>Lead modeller merges the PR</div><div class="fl"><b>Build</b>Builder agent, phase by phase</div><div class="fl"><b>Review</b>Reviewer agent runs the tests</div></div>
+      ${S.approved ? '' : '<p class="hint" style="margin:10px 0 0">The spec is not approved yet, so start with the first two prompts.</p>'}</div>
+    ${ps.map((p, i) => `<div class="card kp" data-kp="${esc(p.id)}" ${S.hl === 'kp' + (p.phase ? p.phase.n : '') ? 'style="box-shadow:0 0 0 2px var(--accent)"' : ''}><div class="kp-h"><span class="num" style="width:26px;height:26px;border-radius:7px;display:grid;place-items:center;font-weight:750;color:#FFFDF9;background:${p.phase ? p.phase.c : '#3D3A35'}">${i + 1}</span><h2>${esc(p.title)}</h2>${kindTag[p.kind]}${p.agent !== 'human' ? `<span class="tag ag">${esc(p.agent)}</span>` : ''}<span class="grow"></span>${av(p.who)}<button class="btn sm ${i === 0 && !S.approved || i === 2 && S.approved ? 'pri' : ''}" data-a="copy-prompt" data-id="${esc(p.id)}">${COPY}Copy prompt</button></div>
+      <details ${i < 1 ? 'open' : ''}><summary>Show the prompt</summary><pre class="prompt">${esc(p.text)}</pre></details></div>`).join('')}`;
+}
+
+/* ---------- markdown exports ---------- */
+function reqMD(){
+  const order = { must: 0, should: 1, could: 2 };
+  const rs = S.reqs.slice().sort((a, b) => order[a.pri] - order[b.pri] || num(a.id) - num(b.id));
+  return `# Requirements: ${M.codename || 'Sample'} · ${M.app}\n\n| ID | Priority | Area | Requirement | Source |\n|---|---|---|---|---|\n` + rs.map(r => `| ${r.id} | ${r.pri} | ${r.area} | ${r.text.replace(/\|/g, '/')} | ${(r.src || '').replace(/\|/g, '/')} |`).join('\n');
+}
+function specMD(){
+  const items = specItems(), C = coverage(items);
+  let out = `# Spec: ${M.codename || 'Sample'} · ${M.app}\n\nStatus: ${S.approved ? 'approved' : 'draft, waiting for the lead modeller'}\n`;
+  SECS.forEach(s => {
+    const its = items.filter(i => i.sec === s.id); if(!its.length) return;
+    const ph = phaseOf(s.id);
+    out += `\n## ${s.name}${ph ? ` (phase ${ph.n}: ${ph.name})` : ''}\n\n`;
+    its.forEach(i => {
+      const cov = (C.covers[i.id] || []).join(', ');
+      out += `- **${i.name}**` + (i.dims && i.dims.length ? ` · ${i.dims.join(' × ')}` : '') + (i.input ? ' · input' : '') + (cov ? ` · meets ${cov}` : '') + '\n';
+      if(i.f) out += `  \`${i.f.replace(/\s+/g, ' ')}\`\n`;
+      else if(i.detail) out += `  ${i.detail}\n`;
+    });
+  });
+  const gaps = S.reqs.filter(r => C.status[r.id] === 'gap');
+  if(gaps.length) out += `\n## Open gaps\n\n` + gaps.map(r => `- ${r.id} (${r.pri}): ${r.text}`).join('\n') + '\n';
+  return out;
+}
+function exportFile(){
+  const raw = { tracer: 'project/1', project: { codename: PJ.codename, app: PJ.app, phase: PJ.phase, team: PJ.team }, systems: PJ.systems, stages: PJ.stages, stageFlow: PJ.stageFlow, folders: PJ.folders, blocks: PJ.blocks, processes: PJ.processes, plans: PJ.plans, requirements: S.reqs, spec: S.extra };
+  return JSON.stringify(raw, null, 2);
+}
+
+/* ---------- actions ---------- */
+const num = id => parseInt(String(id).replace(/\D/g, ''), 10) || 0;
+function nextId(){ return 'R' + (S.reqs.reduce((a, r) => Math.max(a, num(r.id)), 0) + 1); }
+function addReq(text, area, pri, src){ S.reqs.push({ id: nextId(), text: text.slice(0, 400), area: area || 'Other', pri, src: (src || '').slice(0, 80), links: [], plans: [] }); }
+function toast(t){ const e = document.createElement('div'); e.className = 'toast'; e.textContent = t; e.setAttribute('role', 'status'); document.body.appendChild(e); setTimeout(() => e.remove(), 2200); }
+function copy(text, msg){
+  const done = () => toast(msg || 'Copied');
+  try { navigator.clipboard.writeText(text).then(done, () => { fb(text); done(); }); } catch(e){ fb(text); done(); }
+}
+function fb(t){ const a = document.createElement('textarea'); a.value = t; a.style.position = 'fixed'; a.style.opacity = '0'; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); } catch(e){} a.remove(); }
+function go(tab, hl){ S.tab = tab; S.hl = hl || null; render(); if(!hl) window.scrollTo({ top: 0 }); }
+
+document.addEventListener('click', e => {
+  const t = e.target;
+  const tab = t.closest('[data-tab]'); if(tab){ go(tab.dataset.tab); return; }
+  const f = t.closest('[data-filter]'); if(f){ S.filter = f.dataset.filter; render(); return; }
+  const v = t.closest('[data-view]'); if(v){ S.view = v.dataset.view; render(); return; }
+  const a = t.closest('[data-a]');
+  if(a){
+    const k = a.dataset.a, id = a.dataset.id;
+    if(k === 'goto-req'){ S.tab = 'req'; S.filter = 'all'; S.open = id; S.hl = null; render(); const r = document.querySelector(`[data-req="${CSS.escape(id)}"]`); if(r) r.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
+    if(k === 'goto-item'){ e.stopPropagation(); go('spec', id); return; }
+    if(k === 'unlink'){ e.stopPropagation(); const r = S.reqs.find(x => x.id === a.dataset.req); if(r){ r.links = r.links.filter(x => x !== id); save(); render(); } return; }
+    if(k === 'del'){ const r = S.reqs.find(x => x.id === id); if(r && a.dataset.sure !== '1'){ a.dataset.sure = '1'; const was = a.textContent; a.textContent = 'Remove? Click again'; setTimeout(() => { if(a.isConnected){ a.textContent = was; delete a.dataset.sure; } }, 3500); return; } if(r){ S.reqs = S.reqs.filter(x => x.id !== id); S.open = null; save(); render(); } return; }
+    if(k === 'paste'){ const b = $('#pasteBox'); b.hidden = !b.hidden; if(!b.hidden) $('#pasteTx').focus(); return; }
+    if(k === 'paste-x'){ $('#pasteBox').hidden = true; return; }
+    if(k === 'paste-add'){
+      const lines = $('#pasteTx').value.split('\n').map(l => l.trim()).filter(Boolean);
+      if(!lines.length){ $('#pasteErr').textContent = 'Paste at least one line first.'; return; }
+      lines.slice(0, 200).forEach(l => { const m = l.match(/^(must|should|could)\s*[:\-]\s*(.+)$/i); addReq((m ? m[2] : l).replace(/^[-*•\d.)\s]+/, ''), 'Other', m ? m[1].toLowerCase() : 'should', 'Pasted list'); });
+      save(); render(); toast(`Added ${Math.min(lines.length, 200)} requirement${lines.length > 1 ? 's' : ''}`); return;
+    }
+    if(k === 'copy-req'){ copy(reqMD(), 'requirements.md copied'); return; }
+    if(k === 'copy-spec'){ copy(specMD(), 'spec.md copied'); return; }
+    if(k === 'export'){ copy(exportFile(), 'Project file copied: save it over the one in your repository'); return; }
+    if(k === 'copy-prompt'){ const items = specItems(), p = prompts(coverage(items), items).find(x => x.id === id); if(p) copy(p.text, 'Prompt copied: paste it into Claude Code'); return; }
+    if(k === 'bf'){ const c = canvas(); if(c) c.open('blockflow', { block: { id } }); else toast('Blockflow opens from inside Tracer'); return; }
+    if(k === 'open-plan'){ const c = canvas(); if(c) c.open('blockflow', { planId: id }); else toast('Blockflow opens from inside Tracer'); return; }
+    if(k === 'bs'){ const c = canvas(); if(c) c.open('build-studio', { planId: 'full' }); else toast('Build Studio opens from inside Tracer'); return; }
+    if(k === 'kick'){ go('kick', 'kp' + a.dataset.n); const el = document.querySelector(`[data-kp="p${a.dataset.n}"]`); if(el) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
+  }
+  if(t.closest('[data-stop]')) return;
+  const row = t.closest('[data-req]'); if(row){ S.open = S.open === row.dataset.req ? null : row.dataset.req; render(); }
+});
+document.addEventListener('keydown', e => { const row = e.target.closest && e.target.closest('.rq-row'); if(row && e.target === row && (e.key === 'Enter' || e.key === ' ')){ e.preventDefault(); row.click(); } });
+document.addEventListener('change', e => {
+  const t = e.target;
+  if(t.id === 'approve'){ S.approved = t.checked; save(); render(); toast(S.approved ? 'Spec approved: builds can start' : 'Approval withdrawn'); return; }
+  if(t.dataset.link){ const r = S.reqs.find(x => x.id === t.dataset.link); if(r && t.value && !r.links.includes(t.value)){ r.links.push(t.value); save(); render(); } return; }
+  if(t.dataset.pri){ const r = S.reqs.find(x => x.id === t.dataset.pri); if(r){ r.pri = t.value; save(); render(); } return; }
+});
+document.addEventListener('submit', e => {
+  if(e.target.id !== 'addForm') return; e.preventDefault();
+  const tx = $('#addTx').value.trim();
+  if(!tx){ $('#addErr').textContent = 'Write the requirement first.'; $('#addTx').focus(); return; }
+  addReq(tx, $('#addArea').value, $('#addPri').value, $('#addSrc').value.trim()); save(); render(); toast('Requirement added');
+  const i = $('#addTx'); if(i) i.focus();
+});
+document.addEventListener('input', e => { if(e.target.id === 'addTx'){ const er = $('#addErr'); if(er) er.textContent = ''; } if(e.target.id === 'pasteTx'){ const er = $('#pasteErr'); if(er) er.textContent = ''; } });
+
+/* links from other tabs: { tab, req, item } */
+window.__canvasReceive = function(msg){ const p = (msg && msg.payload) || {}; if(p.req){ S.tab = 'req'; S.open = String(p.req); render(); return true; } if(p.tab){ go(String(p.tab)); return true; } return false; };
+load();
+})();
+</script>
+</body>
+</html>

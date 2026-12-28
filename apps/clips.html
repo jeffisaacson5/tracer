@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clips</title>
+<meta name="claude:search" content="Ask a question about a Pigment planning model and watch a short animated film that answers it with the model's own numbers: compare, split, trend, trace a number to its formula, with captions, a voice and a saved video.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;450;500;600;650;700&family=Roboto+Mono:wght@400;500&display=swap">
+<style>
+:root{color-scheme:light;--bg:#F0EBE1;--surface:#FBF8F3;--raise:#FDFBF7;--sunk:#E8E1D4;--ink:#1F1E1D;--ink-2:#3D3A35;--mut:#655F55;--faint:#857E72;--line:#DCD4C5;--soft:#E9E2D6;--accent:#B04F2B;--accent-deep:#8F3F22;--accent-ink:#FFFDF9;--ok:#2F6B3F;--bad:#A8322B;--shadow:0 1px 2px rgba(31,30,29,.06),0 10px 28px -14px rgba(61,48,32,.28);--mono:"Roboto Mono",ui-monospace,Menlo,monospace}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+button,select,input{font:inherit;color:inherit}
+button{background:var(--raise);border:1px solid var(--line);border-radius:8px;padding:0 12px;min-height:38px;cursor:pointer}
+button:hover{border-color:var(--faint)}button:disabled{opacity:.45;cursor:default}button.go{background:var(--ink);border-color:var(--ink);color:var(--surface);font-weight:500}
+button.txt{border-color:transparent;background:none;color:var(--mut)}button.txt:hover,button.txt[aria-pressed=true]{color:var(--ink)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+main{max-width:1240px;margin:0 auto;padding:18px 20px 40px}
+#ask{display:flex;gap:8px;align-items:center}
+#q{flex:1;min-height:46px;border:1px solid var(--line);border-radius:10px;background:var(--raise);padding:0 14px;font-size:16px}
+#ask .go{min-height:46px;padding:0 20px}
+#src{min-height:46px;border:1px solid var(--line);border-radius:10px;background:var(--raise);padding:0 10px;max-width:250px}
+#try{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 16px}#try button,#next button{min-height:36px;font-size:13px}#try button[aria-current=true]{border-color:var(--ink);font-weight:500}
+#cols{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;align-items:start}
+#screen{position:relative;border:1px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:var(--shadow);background:var(--bg)}
+#cv{display:block;width:100%;touch-action:manipulation;cursor:pointer}
+#wait{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:var(--bg);text-align:center;padding:20px}#wait b{font-size:19px;font-weight:600}#wait span{color:var(--mut)}
+#bar{display:flex;align-items:center;gap:8px;margin-top:10px}
+#play{width:44px;min-height:44px;padding:0;border-radius:50%;flex:none;display:grid;place-items:center}#play svg{width:18px;height:18px;fill:currentColor}
+#track{position:relative;flex:1;height:44px;cursor:pointer;touch-action:none}#track .rail,#track .done{position:absolute;top:20px;left:0;height:5px;border-radius:3px;background:var(--line);width:100%}#track .done{background:var(--ink-2);width:0}
+#track i{position:absolute;top:18px;width:3px;height:9px;background:var(--bg)}#knob{position:absolute;top:14px;width:17px;height:17px;margin-left:-8px;border-radius:50%;background:var(--ink);box-shadow:0 0 0 3px var(--bg)}
+#time{font-variant-numeric:tabular-nums;color:var(--mut);font-size:13px;flex:none;width:76px;text-align:right}
+#tools{display:flex;flex-wrap:wrap;gap:2px;margin:4px 0 0 44px}#tools button{font-size:13px;min-height:36px}
+#next{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:12px}#next span{color:var(--mut);margin-right:2px}
+aside h2{font-size:15px;font-weight:600;margin:0 0 6px}aside h2+p{margin:0 0 8px;color:var(--mut);font-size:13px}
+#lines{list-style:none;margin:0 0 20px;padding:0}#lines button{display:block;width:100%;text-align:left;border:0;background:none;border-radius:6px;padding:6px 8px;margin:0 -8px;min-height:0;color:var(--mut);line-height:1.45}#lines button:hover{background:var(--sunk)}#lines button.on{color:var(--ink);background:var(--sunk)}
+#proof{list-style:none;margin:0;padding:0;font-size:13px}#proof li{padding:6px 0;border-top:1px solid var(--soft)}#proof .y{color:var(--ok)}#proof .n{color:var(--bad);font-weight:600}
+.msg{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:10px 14px;margin:0 0 14px}.msg b{font-weight:600}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(max-width:900px){#cols{grid-template-columns:1fr}}
+@media(max-width:640px){main{padding:12px 12px 32px}#ask{flex-wrap:wrap}#q{flex:1 1 100%}#src{flex:1;max-width:none}#try{flex-wrap:nowrap;overflow-x:auto;margin-right:-12px;padding-bottom:4px;scrollbar-width:none}#try button{flex:none}#tools{margin-left:0}button,#next button,#try button{min-height:42px}#q{font-size:16px}}
+</style>
+</head>
+<body>
+<main>
+  <form id="ask"><label class="sr" for="q">Your question</label><input id="q" type="text" maxlength="300" autocomplete="off" placeholder="Ask a question about the model"><label class="sr" for="src">Model</label><select id="src"></select><button class="go" id="go" type="submit">Make a clip</button></form>
+  <div id="try" role="group" aria-label="Ready-made clips"></div>
+  <div id="msg" class="msg" role="status" hidden></div>
+  <div id="cols">
+    <section>
+      <div id="screen"><canvas id="cv" role="img" aria-label="The clip"></canvas><div id="wait" hidden><b></b><span></span></div></div>
+      <div id="bar"><button id="play" type="button" aria-label="Play"></button><div id="track" role="slider" tabindex="0" aria-label="Position in the clip" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="rail"></div><div class="done"></div><div id="ticks"></div><div id="knob"></div></div><span id="time"></span></div>
+      <div id="tools"><button class="txt" type="button" id="voice" aria-pressed="false" hidden>Voice off</button><button class="txt" type="button" id="speed">Speed 1×</button><button class="txt" type="button" id="full">Full screen</button><button class="txt" type="button" id="save" hidden>Save video</button></div>
+      <div id="next" hidden></div>
+    </section>
+    <aside>
+      <h2>What it says</h2><p id="by"></p><ol id="lines"></ol>
+      <h2>Do the numbers add up?</h2><p id="asof"></p><ul id="proof"></ul>
+    </aside>
+  </div>
+</main>
+<script src="../engagement/tracer.config.js"></script>
+<script src="../shared/tracer-config.js"></script>
+<script>TracerConfig.script('clips')</script>
+<script src="../shared/reads.js"></script>
+<script src="../shared/flow-marks.js"></script>
+<script src="../shared/clip-core.js"></script>
+<script src="clips.js"></script>
+</body>
+</html>
